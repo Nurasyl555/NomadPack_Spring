@@ -1,0 +1,77 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Экспедиции",
+    "version": "0.1.0",
+    "description": "Проверка доставки события Checkpoint 2. Скопируйте id из ответа для поиска квитанции в сервисе аренды."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "NomadPack Gateway"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Вставьте значение accessToken из ответа на запрос входа."
+      }
+    },
+    "schemas": {
+      "CheckpointEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "correlationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "correlationId"
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/expeditions/checkpoint-events": {
+      "post": {
+        "summary": "Отправить проверочное событие",
+        "tags": [
+          "События"
+        ],
+        "responses": {
+          "202": {
+            "description": "Принято к обработке",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        }
+      }
+    }
+  }
+}

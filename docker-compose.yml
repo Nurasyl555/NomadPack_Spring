@@ -1,0 +1,208 @@
+services:
+  gear-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gear_catalog
+      POSTGRES_USER: ${GEAR_DB_USER:-gear}
+      POSTGRES_PASSWORD: ${GEAR_DB_PASSWORD:?Set GEAR_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${GEAR_DB_PORT:-55432}:5432"
+    volumes:
+      - gear-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  identity-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: identity
+      POSTGRES_USER: identity
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+    volumes:
+      - identity-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  expedition-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: expedition
+      POSTGRES_USER: expedition
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+    volumes:
+      - expedition-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rental-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: rental
+      POSTGRES_USER: rental
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD}
+    volumes:
+      - rental-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 20
+
+  identity-service:
+    build:
+      context: .
+      dockerfile: identity-service/Dockerfile
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://identity-db:5432/identity
+      SPRING_DATASOURCE_USERNAME: identity
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD}
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  gear-catalog-service:
+    build:
+      context: .
+      dockerfile: gear-catalog-service/Dockerfile
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
+      GEAR_DB_HOST: gear-db
+      GEAR_DB_PORT: 5432
+      GEAR_DB_USER: ${GEAR_DB_USER:-gear}
+      GEAR_DB_PASSWORD: ${GEAR_DB_PASSWORD}
+    depends_on:
+      gear-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  expedition-service:
+    build:
+      context: .
+      dockerfile: expedition-service/Dockerfile
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://expedition-db:5432/expedition
+      SPRING_DATASOURCE_USERNAME: expedition
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD}
+    depends_on:
+      expedition-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  rental-service:
+    build:
+      context: .
+      dockerfile: rental-service/Dockerfile
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://rental-db:5432/rental
+      SPRING_DATASOURCE_USERNAME: rental
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD}
+    depends_on:
+      rental-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      gear-catalog-service:
+        condition: service_healthy
+      expedition-service:
+        condition: service_healthy
+      rental-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
+      interval: 8s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  gear-data:
+  identity-data:
+  expedition-data:
+  rental-data:
+  kafka-data:

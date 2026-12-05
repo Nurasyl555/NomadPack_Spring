@@ -1,0 +1,24 @@
+package kz.nomadpack.identity;
+
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.jwt.*;
+import java.nio.charset.StandardCharsets;
+
+@Configuration
+class TokenConfig {
+    @Bean
+    SecretKeySpec signingKey(@Value("${JWT_SECRET}") String secret) {
+        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < 32) throw new IllegalArgumentException("JWT_SECRET requires at least 32 bytes");
+        return new SecretKeySpec(bytes, "HmacSHA256");
+    }
+    @Bean
+    JwtDecoder decoder(SecretKeySpec key) {
+        var decoder = NimbusJwtDecoder.withSecretKey(key).build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer("nomadpack"));
+        return decoder;
+    }
+}

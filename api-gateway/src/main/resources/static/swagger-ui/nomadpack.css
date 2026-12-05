@@ -1,0 +1,16 @@
+:root { color-scheme: light; }
+body { margin: 0; color: #163b33; background: #fafbf8; font-family: system-ui, sans-serif; }
+.mast { color: #eff8f0; background: #173e35; border-bottom: 4px solid #cbd998; }
+.mast-inner, .swagger-ui .wrapper { box-sizing: border-box; max-width: 1120px; margin: auto; padding-inline: clamp(18px, 4vw, 48px); }
+.mast-inner { padding-block: 28px 32px; }
+.brand { font-size: 18px; font-weight: 720; }
+.brand span { color: #cbd998; }
+h1 { margin: 18px 0 8px; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
+.mast p { margin: 0; max-width: 70ch; line-height: 1.55; }
+.swagger-ui .topbar { background: #e4ece4; padding: 12px 0; }
+.swagger-ui .topbar .link { display: none; }
+.swagger-ui .topbar .download-url-wrapper .select-label { color: #163b33; max-width: 100%; }
+.swagger-ui .topbar .download-url-wrapper .select-label select { border-color: #658a76; }
+.swagger-ui .info { margin: 28px 0 16px; }
+.swagger-ui .scheme-container { background: #fafbf8; box-shadow: none; border-block: 1px solid #dce4dc; }
+.swagger-ui .opblock { box-shadow: none; }
