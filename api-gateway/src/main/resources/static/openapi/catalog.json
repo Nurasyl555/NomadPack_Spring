@@ -1,0 +1,563 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Каталог и гардероб",
+    "version": "0.1.0",
+    "description": "Подбирайте снаряжение по параметрам маршрута и сохраняйте свои вещи. Вес указан в граммах, объём в литрах, износ в процентах."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "NomadPack Gateway"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Вставьте значение accessToken из ответа на запрос входа."
+      }
+    },
+    "schemas": {
+      "GearInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 160,
+            "example": "Треккинговая палатка"
+          },
+          "category": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z_0-9]{0,63}$",
+            "example": "TENT"
+          },
+          "weightGrams": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1850
+          },
+          "minTemperatureC": {
+            "type": "integer",
+            "minimum": -100,
+            "maximum": 100,
+            "example": -10
+          },
+          "rentalPrice": {
+            "type": "number",
+            "minimum": 0,
+            "example": 3000
+          },
+          "season": {
+            "type": "string",
+            "enum": [
+              "WINTER",
+              "SUMMER",
+              "EXTREME",
+              "ALL_SEASON"
+            ]
+          },
+          "waterproofRating": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "RESISTANT",
+              "WATERPROOF"
+            ]
+          },
+          "volumeLiters": {
+            "type": "number",
+            "minimum": 0,
+            "example": 7
+          },
+          "wearPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 10
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "weightGrams",
+          "minTemperatureC",
+          "rentalPrice",
+          "season",
+          "waterproofRating",
+          "volumeLiters",
+          "wearPercent"
+        ]
+      },
+      "GearItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/GearInput"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        ]
+      },
+      "GearPage": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GearItem"
+            }
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "size": {
+                "type": "integer"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "totalElements": {
+                "type": "integer"
+              },
+              "totalPages": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "size",
+              "number",
+              "totalElements",
+              "totalPages"
+            ]
+          }
+        },
+        "required": [
+          "content",
+          "page"
+        ]
+      },
+      "WardrobeItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "gearItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "gearItemId",
+          "name"
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/gear": {
+      "get": {
+        "summary": "Найти снаряжение",
+        "tags": [
+          "Каталог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GearPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные"
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        },
+        "parameters": [
+          {
+            "name": "category",
+            "schema": {
+              "type": "string",
+              "example": "TENT"
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "maxWeightGrams",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "season",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WINTER",
+                "SUMMER",
+                "EXTREME",
+                "ALL_SEASON"
+              ]
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "waterproofRating",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NONE",
+                "RESISTANT",
+                "WATERPROOF"
+              ]
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "minPrice",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "maxPrice",
+            "schema": {
+              "type": "number",
+              "minimum": 0
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "in": "query",
+            "required": false
+          },
+          {
+            "name": "size",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "in": "query",
+            "required": false
+          }
+        ]
+      },
+      "post": {
+        "summary": "Создать карточку",
+        "tags": [
+          "Каталог"
+        ],
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GearItem"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "Адрес созданной записи",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GearInput"
+              }
+            }
+          }
+        },
+        "description": "Доступно гиду и администратору."
+      }
+    },
+    "/api/v1/gear/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "in": "path",
+          "required": true
+        }
+      ],
+      "get": {
+        "summary": "Открыть карточку",
+        "tags": [
+          "Каталог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GearItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запись не найдена"
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        }
+      },
+      "put": {
+        "summary": "Обновить карточку",
+        "tags": [
+          "Каталог"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GearItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GearInput"
+              }
+            }
+          }
+        },
+        "description": "Доступно администратору."
+      },
+      "delete": {
+        "summary": "Удалить карточку",
+        "tags": [
+          "Каталог"
+        ],
+        "responses": {
+          "204": {
+            "description": "Удалено"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          },
+          "409": {
+            "description": "Конфликт данных"
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        },
+        "description": "Доступно администратору."
+      }
+    },
+    "/api/v1/wardrobe": {
+      "get": {
+        "summary": "Мои вещи",
+        "tags": [
+          "Гардероб"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WardrobeItem"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        }
+      },
+      "post": {
+        "summary": "Добавить вещь",
+        "tags": [
+          "Гардероб"
+        ],
+        "responses": {
+          "201": {
+            "description": "Создано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeItem"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "Адрес созданной записи",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          },
+          "409": {
+            "description": "Конфликт данных"
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "gearItemId": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "gearItemId"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/wardrobe/{id}": {
+      "delete": {
+        "summary": "Убрать вещь из гардероба",
+        "tags": [
+          "Гардероб"
+        ],
+        "responses": {
+          "204": {
+            "description": "Удалено"
+          },
+          "403": {
+            "description": "Недостаточно прав"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          },
+          "401": {
+            "description": "Требуется действительный токен"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "in": "path",
+            "required": true
+          }
+        ]
+      }
+    }
+  }
+}

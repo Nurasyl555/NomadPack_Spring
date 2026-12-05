@@ -23,7 +23,9 @@ class GatewaySecurity {
             return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
         };
         return http.csrf(c -> c.disable())
-            .authorizeExchange(a -> a.pathMatchers("/actuator/health/**", "/actuator/prometheus",
+            .authorizeExchange(a -> a.pathMatchers(HttpMethod.GET, "/", "/index.html", "/swagger-ui/**",
+                    "/openapi/*.json", "/webjars/swagger-ui/5.32.0/**").permitAll()
+                .pathMatchers("/actuator/health/**", "/actuator/prometheus",
                 "/api/v1/auth/register", "/api/v1/auth/login").permitAll().anyExchange().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized))
             .oauth2ResourceServer(o -> o.authenticationEntryPoint(unauthorized).jwt(j -> {})).build();
