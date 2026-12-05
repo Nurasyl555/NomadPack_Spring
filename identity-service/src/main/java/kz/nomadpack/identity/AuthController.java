@@ -17,7 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/auth")
 class AuthController {
     record Credentials(String email, String password) {}
-    record Account(UUID id, String hash) {}
+    record Account(UUID id, String hash, String role) {}
     private final JdbcTemplate db;
     private final JwtEncoder tokens;
     private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder();
@@ -40,7 +40,7 @@ class AuthController {
     Map<String, UUID> register(@RequestBody Credentials input) {
         UUID id = UUID.randomUUID();
         try {
-            db.update("INSERT INTO account VALUES (?, ?, ?)", id, email(input), passwords.encode(input.password()));
+            db.update("INSERT INTO account (id, email, password_hash) VALUES (?, ?, ?)", id, email(input), passwords.encode(input.password()));
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
@@ -49,13 +49,13 @@ class AuthController {
 
     @PostMapping("/login")
     Map<String, String> login(@RequestBody Credentials input) {
-        var accounts = db.query("SELECT id,password_hash FROM account WHERE email=?",
-                (rs, i) -> new Account(rs.getObject(1, UUID.class), rs.getString(2)), email(input));
+        var accounts = db.query("SELECT id,password_hash,role FROM account WHERE email=?",
+                (rs, i) -> new Account(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)), email(input));
         if (accounts.isEmpty() || !passwords.matches(input.password(), accounts.get(0).hash()))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         Instant now = Instant.now();
         var claims = JwtClaimsSet.builder().issuer("nomadpack").subject(accounts.get(0).id().toString())
-                .issuedAt(now).expiresAt(now.plusSeconds(3600)).claim("roles", List.of("ROLE_HIKER")).build();
+                .issuedAt(now).expiresAt(now.plusSeconds(3600)).claim("roles", List.of(accounts.get(0).role())).build();
         var header = JwsHeader.with(MacAlgorithm.HS256).build();
         return Map.of("accessToken", tokens.encode(JwtEncoderParameters.from(header, claims)).getTokenValue());
     }

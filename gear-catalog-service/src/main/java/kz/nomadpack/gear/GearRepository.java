@@ -1,9 +1,6 @@
 package kz.nomadpack.gear;
 
-import org.springframework.data.repository.Repository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
-import java.util.Optional;
-
-interface GearRepository extends Repository<GearEntity, Long> {
-    Optional<GearEntity> findById(Long id);
-}
+interface GearRepository extends JpaRepository<GearEntity, Long>, JpaSpecificationExecutor<GearEntity> {}
