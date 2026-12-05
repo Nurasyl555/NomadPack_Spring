@@ -23,3 +23,29 @@ Microservice-based backend built with **Java 21**, **Spring Boot 3.x**, **Spring
 cp .env.example .env
 docker compose up --build
 ```
+
+## Checkpoint 2 · локальный запуск
+
+Требуются Docker с Compose и свободный порт 8080. При первом запуске скопируйте
+`.env.example` в `.env`. Замените демонстрационные пароли и JWT_SECRET (минимум
+32 случайных байта). Если файл уже существует, добавьте недостающие переменные,
+сохранив пароль существующей базы каталога. Для другого порта задайте GATEWAY_PORT.
+
+```sh
+docker compose up --build -d --wait
+docker compose ps
+python3 scripts/checkpoint2.py
+```
+
+Сценарий регистрирует отдельного туриста, проверяет отказ для запроса без JWT и
+с неверным JWT, входит через Gateway и получает карточку снаряжения. Затем
+expedition-service публикует проверочное событие в Kafka (топик
+`checkpoint.delivery`). Rental-service сохраняет квитанцию в своей PostgreSQL.
+Сценарий сверяет ID события, пользователя и X-Correlation-Id через Gateway.
+При другом порте передайте скрипту GATEWAY_URL, например http://127.0.0.1:18080.
+Событие предназначено для проверки транспорта на Checkpoint 2. Полная сага
+резервирования описана в docs/flow.md и остаётся задачей владельцев сервисов.
+
+Корневая сборка Java 21 запускается через `mvn verify`. Prometheus внутри сети
+Compose собирает /actuator/prometheus со всех пяти приложений. Базы и Kafka
+используют именованные тома. Для остановки выполните `docker compose down`.
