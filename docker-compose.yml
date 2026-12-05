@@ -1,0 +1,19 @@
+services:
+  gear-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gear_catalog
+      POSTGRES_USER: ${GEAR_DB_USER:-gear}
+      POSTGRES_PASSWORD: ${GEAR_DB_PASSWORD:?Set GEAR_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${GEAR_DB_PORT:-55432}:5432"
+    volumes:
+      - gear-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  gear-data:
