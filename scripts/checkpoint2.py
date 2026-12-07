@@ -31,8 +31,11 @@ def request(path, expected, *, body=None, token=None):
 credentials = {"email": f"demo-{uuid.uuid4()}@example.test", "password": secrets.token_urlsafe(20)}
 request("/api/v1/gear/1", 401)
 request("/api/v1/gear/1", 401, token="invalid")
-user = request("/api/v1/auth/register", 201, body=credentials)
+user = request("/api/auth/register", 201, body=credentials)
 token = request("/api/v1/auth/login", 200, body=credentials)["accessToken"]
+new_login = request("/api/auth/login", 200, body=credentials)["accessToken"]
+request("/api/users/me", 401)
+request("/api/admin/checkpoint", 403, token=new_login)
 gear = request("/api/v1/gear/1", 200, token=token)
 assert gear["id"] == 1
 event = request("/api/v1/expeditions/checkpoint-events", 202, body={}, token=token)

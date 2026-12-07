@@ -5,7 +5,7 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets:
-          - identity-service:8080
+          - identity-service:8081
           - gear-catalog-service:8080
           - expedition-service:8080
           - rental-service:8080
