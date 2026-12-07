@@ -12,12 +12,14 @@ import org.springframework.core.annotation.Order;
 class Routes {
     @Bean
     RouteLocator services(RouteLocatorBuilder routes,
-            @Value("${IDENTITY_URL:http://identity-service:8080}") String identity,
+            @Value("${IDENTITY_URL:http://identity-service:8081}") String identity,
             @Value("${GEAR_URL:http://gear-catalog-service:8080}") String gear,
             @Value("${EXPEDITION_URL:http://expedition-service:8080}") String expedition,
             @Value("${RENTAL_URL:http://rental-service:8080}") String rental) {
         return routes.routes()
-            .route("identity", r -> r.path("/api/v1/auth/**", "/api/v1/users/**").uri(identity))
+            .route("identity", r -> r.path("/api/auth/**", "/api/users/**", "/api/admin/**").uri(identity))
+            .route("identity-v1", r -> r.path("/api/v1/auth/**", "/api/v1/users/**", "/api/v1/admin/**")
+                    .filters(f -> f.stripPrefix(2).prefixPath("/api")).uri(identity))
             .route("gear", r -> r.path("/api/v1/gear/**", "/api/v1/wardrobe/**").uri(gear))
             .route("expedition", r -> r.path("/api/v1/expeditions/**").uri(expedition))
             .route("rental", r -> r.path("/api/v1/rentals/**").uri(rental)).build();

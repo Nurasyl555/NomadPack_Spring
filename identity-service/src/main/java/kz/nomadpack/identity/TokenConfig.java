@@ -12,7 +12,9 @@ class TokenConfig {
     @Bean
     SecretKeySpec signingKey(@Value("${JWT_SECRET}") String secret) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length < 32) throw new IllegalArgumentException("JWT_SECRET requires at least 32 bytes");
+        if (secret.isBlank() || secret.codePointCount(0, secret.length()) < 32) {
+            throw new IllegalArgumentException("JWT_SECRET requires at least 32 characters");
+        }
         return new SecretKeySpec(bytes, "HmacSHA256");
     }
     @Bean

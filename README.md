@@ -17,19 +17,19 @@ Microservice-based backend built with **Java 21**, **Spring Boot 3.x**, **Spring
 - [docs/architecture.md](docs/architecture.md) — Bounded context map, ubiquitous language glossary, REST APIs, and security rules.
 - [docs/flow.md](docs/flow.md) — Kafka topics, event schemas, success path, compensation flow, and DLT policy.
 
-## Planned Run Instructions
-
-```bash
-cp .env.example .env
-docker compose up --build
-```
-
 ## Checkpoint 2 · локальный запуск
 
 Требуются Docker с Compose и свободный порт 8080. При первом запуске скопируйте
 `.env.example` в `.env`. Замените демонстрационные пароли и JWT_SECRET (минимум
-32 случайных байта). Если файл уже существует, добавьте недостающие переменные,
+32 символа, для генерации используйте `openssl rand -hex 32`). Если файл уже существует, добавьте недостающие переменные,
 сохранив пароль существующей базы каталога. Для другого порта задайте GATEWAY_PORT.
+
+Identity слушает порт 8081 внутри Compose. Gateway передаёт в сервис
+`/api/auth/**`, `/api/users/**` и `/api/admin/**`. Прежние пути с префиксом
+`/api/v1` также поддерживаются. Публичные операции — регистрация и вход.
+`JWT_EXPIRATION_MINUTES` задаёт срок новых токенов в минутах (по умолчанию 60).
+Модули команды наследуют `kz.nomadpack:nomadpack-parent:0.1.0-SNAPSHOT`.
+Базовый пакет — `kz.nomadpack`, Java 21, Spring Boot 3.5.8.
 
 ```sh
 docker compose up --build -d --wait
