@@ -84,6 +84,8 @@ services:
     environment:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
       SPRING_DATASOURCE_URL: jdbc:postgresql://identity-db:5432/identity
       SPRING_DATASOURCE_USERNAME: identity
