@@ -1,0 +1,150 @@
+package kz.nomadpack.rental.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import kz.nomadpack.common.events.ExpeditionConfirmRequestedEvent;
+import kz.nomadpack.common.events.RentalItemRequest;
+import kz.nomadpack.rental.domain.RentalStatus;
+import kz.nomadpack.rental.mapper.RentalMapper;
+import kz.nomadpack.rental.persistence.RentalOrderEntity;
+import kz.nomadpack.rental.persistence.RentalOrderRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+
+@ExtendWith(MockitoExtension.class)
+class RentalServiceTest {
+
+    @Mock
+    private RentalOrderRepository repository;
+    @Mock
+    private PaymentGateway paymentGateway;
+    @Mock
+    private RentalEventPublisher publisher;
+
+    private SimpleMeterRegistry meterRegistry;
+    private RentalService service;
+
+    @BeforeEach
+    void setUp() {
+        meterRegistry = new SimpleMeterRegistry();
+        service = new RentalService(
+                repository,
+                new RentalMapper(),
+                paymentGateway,
+                publisher,
+                new RentalMetrics(meterRegistry)
+        );
+    }
+
+    @Test
+    void confirmsOrderPublishesEventAndIncrementsMetric() {
+        UUID expeditionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        var event = new ExpeditionConfirmRequestedEvent(
+                UUID.randomUUID(),
+                Instant.now(),
+                "corr-1",
+                expeditionId,
+                userId,
+                new BigDecimal("10000.00"),
+                "tok_ok",
+                List.of(new RentalItemRequest(1L, "Палатка", 1, new BigDecimal("6000.00")))
+        );
+
+        when(repository.findWithLinesByExpeditionId(expeditionId)).thenReturn(Optional.empty());
+        when(paymentGateway.authorize(eq(expeditionId), any(), eq("tok_ok")))
+                .thenReturn(PaymentGateway.PaymentResult.success("SIM-OK"));
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var result = service.processExpeditionConfirm(event);
+
+        assertThat(result.status()).isEqualTo(RentalStatus.CONFIRMED);
+        assertThat(result.totalAmount()).isEqualByComparingTo("6000.00");
+        verify(publisher).publishConfirmed(any(), eq("corr-1"));
+        assertThat(meterRegistry.get("nomadpack.rentals.confirmed").counter().count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void rejectsWhenOverBudgetWithoutCallingPaymentGateway() {
+        UUID expeditionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        var event = new ExpeditionConfirmRequestedEvent(
+                UUID.randomUUID(),
+                Instant.now(),
+                "corr-2",
+                expeditionId,
+                userId,
+                new BigDecimal("3000.00"),
+                "tok_ok",
+                List.of(new RentalItemRequest(1L, "Спальник", 1, new BigDecimal("4500.00")))
+        );
+
+        when(repository.findWithLinesByExpeditionId(expeditionId)).thenReturn(Optional.empty());
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var result = service.processExpeditionConfirm(event);
+
+        assertThat(result.status()).isEqualTo(RentalStatus.REJECTED);
+        assertThat(result.rejectionReason()).isEqualTo("INSUFFICIENT_BUDGET");
+        verifyNoInteractions(paymentGateway);
+        verify(publisher).publishRejected(expeditionId, "INSUFFICIENT_BUDGET", "corr-2");
+        assertThat(meterRegistry.get("nomadpack.rentals.rejected").tag("reason", "INSUFFICIENT_BUDGET").counter().count())
+                .isEqualTo(1.0);
+    }
+
+    @Test
+    void idempotentReprocessingDoesNotSaveOrChargeTwice() {
+        UUID expeditionId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        var existing = new RentalOrderEntity(
+                UUID.randomUUID(), expeditionId, ownerId, RentalStatus.CONFIRMED,
+                new BigDecimal("10000.00"), new BigDecimal("5000.00"),
+                "tok_ok", "SIM-1", null, Instant.now(), Instant.now()
+        );
+        when(repository.findWithLinesByExpeditionId(expeditionId)).thenReturn(Optional.of(existing));
+
+        var event = new ExpeditionConfirmRequestedEvent(
+                UUID.randomUUID(), Instant.now(), "corr-dup", expeditionId, ownerId,
+                new BigDecimal("10000.00"), "tok_ok",
+                List.of(new RentalItemRequest(1L, "Спальник", 1, new BigDecimal("5000.00")))
+        );
+
+        var result = service.processExpeditionConfirm(event);
+
+        assertThat(result.id()).isEqualTo(existing.getId());
+        verifyNoInteractions(paymentGateway, publisher);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void getByIdDeniesNonOwnerHiker() {
+        UUID orderId = UUID.randomUUID();
+        UUID realOwner = UUID.randomUUID();
+        UUID otherHiker = UUID.randomUUID();
+        var entity = new RentalOrderEntity(
+                orderId, UUID.randomUUID(), realOwner, RentalStatus.CONFIRMED,
+                new BigDecimal("10000.00"), new BigDecimal("5000.00"),
+                "tok", "SIM-1", null, Instant.now(), Instant.now()
+        );
+        when(repository.findWithLinesById(orderId)).thenReturn(Optional.of(entity));
+
+        var auth = new TestingAuthenticationToken(otherHiker.toString(), null, "ROLE_HIKER");
+        assertThatThrownBy(() -> service.getById(auth, orderId))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+}
