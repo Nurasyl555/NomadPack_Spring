@@ -72,7 +72,7 @@ class ExpeditionController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     SurvivalCheck confirm(
             JwtAuthenticationToken auth,
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @RequestHeader("X-Correlation-Id") String correlationId,
             @Valid @RequestBody ConfirmRequest request
     ) {
