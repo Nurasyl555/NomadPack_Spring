@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Аренда",
-    "version": "0.1.0",
-    "description": "Проверьте получение события Kafka по его ID. Квитанция доступна отправителю после обработки события."
+    "version": "1.0.0",
+    "description": "Сервис аренды снаряжения и биллинга экспедиций (Role D). Поддерживает создание/поиск заказов аренды, отмену, статистику и проверку доставки событий Kafka."
   },
   "servers": [
     {
@@ -29,58 +29,220 @@
       "CheckpointEvent": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "correlationId": {
-            "type": "string"
+          "id": { "type": "string", "format": "uuid" },
+          "userId": { "type": "string", "format": "uuid" },
+          "correlationId": { "type": "string" }
+        },
+        "required": ["id", "userId", "correlationId"]
+      },
+      "RentalLineRequest": {
+        "type": "object",
+        "properties": {
+          "gearItemId": { "type": "integer", "format": "int64", "example": 1 },
+          "gearName": { "type": "string", "example": "Зимний спальник" },
+          "quantity": { "type": "integer", "minimum": 1, "example": 2 },
+          "unitPrice": { "type": "number", "format": "decimal", "example": 4200.00 }
+        },
+        "required": ["gearItemId", "gearName", "quantity", "unitPrice"]
+      },
+      "CreateRentalOrderRequest": {
+        "type": "object",
+        "properties": {
+          "expeditionId": { "type": "string", "format": "uuid" },
+          "budgetLimit": { "type": "number", "format": "decimal", "example": 15000.00 },
+          "paymentToken": { "type": "string", "example": "tok_visa_ok", "description": "Use DECLINE_TEST to trigger payment rejection" },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/components/schemas/RentalLineRequest" }
           }
         },
-        "required": [
-          "id",
-          "userId",
-          "correlationId"
-        ]
+        "required": ["expeditionId", "budgetLimit", "items"]
+      },
+      "RentalOrderLineResponse": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "gearItemId": { "type": "integer", "format": "int64" },
+          "gearName": { "type": "string" },
+          "quantity": { "type": "integer" },
+          "unitPrice": { "type": "number", "format": "decimal" },
+          "lineTotal": { "type": "number", "format": "decimal" }
+        }
+      },
+      "RentalOrderResponse": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "expeditionId": { "type": "string", "format": "uuid" },
+          "ownerId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["CONFIRMED", "REJECTED", "CANCELLED"] },
+          "budgetLimit": { "type": "number", "format": "decimal" },
+          "totalAmount": { "type": "number", "format": "decimal" },
+          "paymentReference": { "type": "string", "nullable": true },
+          "rejectionReason": { "type": "string", "nullable": true },
+          "version": { "type": "integer", "format": "int64" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "lines": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RentalOrderLineResponse" }
+          }
+        }
+      },
+      "RentalStatsResponse": {
+        "type": "object",
+        "properties": {
+          "totalOrders": { "type": "integer", "format": "int64" },
+          "confirmedOrders": { "type": "integer", "format": "int64" },
+          "rejectedOrders": { "type": "integer", "format": "int64" },
+          "cancelledOrders": { "type": "integer", "format": "int64" },
+          "totalConfirmedRevenue": { "type": "number", "format": "decimal" }
+        }
       }
     }
   },
   "paths": {
+    "/api/v1/rentals": {
+      "get": {
+        "summary": "Список заказов аренды (с пагинацией и фильтрами)",
+        "tags": ["Аренда"],
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["CONFIRMED", "REJECTED", "CANCELLED"] } },
+          { "name": "expeditionId", "in": "query", "schema": { "type": "string", "format": "uuid" } },
+          { "name": "minTotal", "in": "query", "schema": { "type": "number" } },
+          { "name": "maxTotal", "in": "query", "schema": { "type": "number" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 0 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Страница заказов аренды" },
+          "400": { "description": "Некорректные фильтры" },
+          "401": { "description": "Требуется действительный токен" }
+        }
+      },
+      "post": {
+        "summary": "Создать заказ на аренду снаряжения",
+        "tags": ["Аренда"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateRentalOrderRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Заказ обработан (CONFIRMED или REJECTED)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RentalOrderResponse" }
+              }
+            }
+          },
+          "400": { "description": "Ошибка валидации" },
+          "401": { "description": "Требуется действительный токен" }
+        }
+      }
+    },
+    "/api/v1/rentals/{id}": {
+      "get": {
+        "summary": "Получить заказ аренды по ID",
+        "tags": ["Аренда"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Детали заказа аренды",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RentalOrderResponse" } } }
+          },
+          "403": { "description": "Доступ к чужому заказу запрещён" },
+          "404": { "description": "Заказ не найден" }
+        }
+      },
+      "delete": {
+        "summary": "Удалить заказ аренды (только ADMIN)",
+        "tags": ["Аренда"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "204": { "description": "Удалено" },
+          "403": { "description": "Требуется роль ADMIN" },
+          "404": { "description": "Заказ не найден" }
+        }
+      }
+    },
+    "/api/v1/rentals/by-expedition/{expeditionId}": {
+      "get": {
+        "summary": "Получить заказ аренды по ID экспедиции",
+        "tags": ["Аренда"],
+        "parameters": [
+          { "name": "expeditionId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Детали заказа аренды",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RentalOrderResponse" } } }
+          },
+          "403": { "description": "Доступ к чужому заказу запрещён" },
+          "404": { "description": "Заказ не найден" }
+        }
+      }
+    },
+    "/api/v1/rentals/{id}/cancel": {
+      "post": {
+        "summary": "Отменить подтверждённый заказ аренды",
+        "tags": ["Аренда"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Заказ отменён",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RentalOrderResponse" } } }
+          },
+          "403": { "description": "Доступ запрещён" },
+          "404": { "description": "Заказ не найден" },
+          "409": { "description": "Невозможно отменить заказ в текущем статусе" }
+        }
+      }
+    },
+    "/api/v1/rentals/stats": {
+      "get": {
+        "summary": "Статистика заказов аренды (GUIDE / ADMIN)",
+        "tags": ["Аренда"],
+        "responses": {
+          "200": {
+            "description": "Сводная статистика",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RentalStatsResponse" } } }
+          },
+          "403": { "description": "Недостаточно прав" }
+        }
+      }
+    },
     "/api/v1/rentals/checkpoint-events/{id}": {
       "get": {
-        "summary": "Получить квитанцию события",
-        "tags": [
-          "Квитанции"
-        ],
+        "summary": "Получить квитанцию события Checkpoint 2",
+        "tags": ["Квитанции"],
         "responses": {
           "200": {
             "description": "Успешный запрос",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckpointEvent"
-                }
+                "schema": { "$ref": "#/components/schemas/CheckpointEvent" }
               }
             }
           },
-          "404": {
-            "description": "Запись не найдена"
-          },
-          "401": {
-            "description": "Требуется действительный токен"
-          }
+          "404": { "description": "Запись не найдена" },
+          "401": { "description": "Требуется действительный токен" }
         },
         "parameters": [
           {
             "name": "id",
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
+            "schema": { "type": "string", "format": "uuid" },
             "in": "path",
             "required": true
           }
