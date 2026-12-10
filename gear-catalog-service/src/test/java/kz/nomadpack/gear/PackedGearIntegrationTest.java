@@ -33,6 +33,7 @@ class PackedGearIntegrationTest {
 
     @Test
     void repeatedConfirmationCountsOnceAndRejectionCountsZero() throws Exception {
+        int before = catalog.get(1).availableQuantity();
         var expedition = UUID.randomUUID();
         var order = UUID.randomUUID();
         var item = new RentalItemRequest(1, "Bag", 2, BigDecimal.ONE);
@@ -46,6 +47,7 @@ class PackedGearIntegrationTest {
                 UUID.randomUUID(), BigDecimal.ONE, List.of(new RentalItemRequest(2, "Tent", 1, BigDecimal.ONE))));
         await().atMost(Duration.ofSeconds(60)).untilAsserted(() ->
                 assertThat(catalog.get(2).reservedQuantity()).isEqualTo(1));
+        assertThat(catalog.get(1).availableQuantity()).isEqualTo(before - 2);
         assertThat(catalog.get(1).reservedQuantity()).isEqualTo(2);
     }
 

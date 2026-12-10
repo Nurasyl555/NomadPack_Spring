@@ -115,6 +115,12 @@
                 "minimum": 0,
                 "readOnly": true,
                 "description": "Количество единиц в подтверждённых заказах."
+              },
+              "availableQuantity": {
+                "type": "integer",
+                "minimum": 0,
+                "readOnly": true,
+                "description": "Свободные единицы снаряжения."
               }
             },
             "required": [

@@ -29,6 +29,13 @@ class PackedGearListener {
         if (inserted == 0) return;
 
         for (var item : event.reservedItems()) {
+            int updated = db.update("""
+                    UPDATE gear_item SET available_quantity = available_quantity - ?
+                    WHERE id = ? AND available_quantity >= ?
+                    """, item.quantity(), item.gearItemId(), item.quantity());
+            if (updated != 1) {
+                throw new IllegalStateException("Insufficient stock or missing gear " + item.gearItemId());
+            }
             db.update("""
                     INSERT INTO packed_gear VALUES (?, ?, ?)
                     ON CONFLICT (rental_order_id, gear_item_id)

@@ -25,6 +25,10 @@ class GearEntity {
     @org.hibernate.annotations.Formula("(select coalesce(sum(r.quantity), 0) from packed_gear r where r.gear_item_id = id)")
     private long reservedQuantity;
 
+    @Column(insertable = false, updatable = false)
+    @org.hibernate.annotations.Generated
+    private int availableQuantity;
+
     protected GearEntity() {}
 
     void update(GearDetails details) {
@@ -39,10 +43,10 @@ class GearEntity {
         wearPercent = details.wearPercent();
     }
 
-    record Item(long id, long reservedQuantity, @JsonUnwrapped GearDetails details) {}
+    record Item(long id, long reservedQuantity, int availableQuantity, @JsonUnwrapped GearDetails details) {}
 
     Item toItem() {
-        return new Item(id, reservedQuantity, new GearDetails(name, category, weightGrams, minTemperatureC,
+        return new Item(id, reservedQuantity, availableQuantity, new GearDetails(name, category, weightGrams, minTemperatureC,
                 rentalPrice, season, waterproofRating, volumeLiters, wearPercent));
     }
 }
