@@ -391,6 +391,20 @@ export function TripDetail() {
     (sum, l) => sum + (l.source === "RENTAL" ? l.rentalPrice * l.quantity : 0),
     0,
   );
+  const groups = new Map<string, Detail["loadout"]>();
+  for (const item of trip.loadout) {
+    const group = groups.get(item.category);
+    if (group) group.push(item);
+    else groups.set(item.category, [item]);
+  }
+  const breakdown = Array.from(groups, ([category, items]) => ({
+    category,
+    items,
+    grams: items.reduce(
+      (sum, item) => sum + item.quantity * item.weightGrams,
+      0,
+    ),
+  }));
   return (
     <>
       <Link to="/trips">← Мои походы</Link>
@@ -440,34 +454,64 @@ export function TripDetail() {
           />
         </section>
       )}
-      <div className="split">
+      <section className="pack-overview" aria-label="Сводка рюкзака">
+        <div>
+          <small>Вес рюкзака</small>
+          <strong>{fmt(trip.totalWeightGrams / 1000)} кг</strong>
+        </div>
+        <div>
+          <small>Свободный вес</small>
+          <strong>
+            {fmt(
+              Math.max(0, trip.maxWeightGrams - trip.totalWeightGrams) / 1000,
+            )}{" "}
+            кг
+          </strong>
+        </div>
+        <div>
+          <small>Стоимость аренды</small>
+          <strong>{fmt(cost)}</strong>
+        </div>
+      </section>
+      <div className="split pack-workspace">
         <section className="panel">
           <h2>Состав рюкзака</h2>
           {!trip.loadout.length && <p>Рюкзак пока пуст.</p>}
-          {trip.loadout.map((l) => (
-            <div className="row packed" key={l.id}>
-              <GearPhoto small name={l.name} category={l.category} />
-              <div>
-                <b>{l.name}</b>
-                <p>
-                  {l.source === "OWNED" ? "Своя вещь" : "Аренда"} · {l.quantity}{" "}
-                  шт. · {fmt(l.weightGrams * l.quantity)} г
-                </p>
-              </div>
-              {editable && (
-                <button
-                  disabled={a.busy}
-                  onClick={() =>
-                    a.run(async () => {
-                      await api(path + "/loadout/" + l.id, "DELETE");
-                      await reload();
-                    })
-                  }
-                >
-                  Убрать
-                </button>
-              )}
-            </div>
+          {breakdown.map(({ category, items, grams }) => (
+            <section className="kit-group" key={category}>
+              <header>
+                <h3>
+                  <CategoryIcon category={category} />{" "}
+                  {label(categories, category)}
+                </h3>
+                <span>{fmt(grams)} г</span>
+              </header>
+              {items.map((l) => (
+                <div className="row packed" key={l.id}>
+                  <GearPhoto small name={l.name} category={l.category} />
+                  <div>
+                    <b>{l.name}</b>
+                    <p>
+                      {l.source === "OWNED" ? "Своя вещь" : "Аренда"} ·{" "}
+                      {l.quantity} шт. · {fmt(l.weightGrams * l.quantity)} г
+                    </p>
+                  </div>
+                  {editable && (
+                    <button
+                      disabled={a.busy}
+                      onClick={() =>
+                        a.run(async () => {
+                          await api(path + "/loadout/" + l.id, "DELETE");
+                          await reload();
+                        })
+                      }
+                    >
+                      Убрать
+                    </button>
+                  )}
+                </div>
+              ))}
+            </section>
           ))}
           {editable && (
             <Picker
@@ -496,10 +540,28 @@ export function TripDetail() {
               {fmt(trip.maxWeightGrams / 1000)} кг
             </strong>
           </p>
-          <progress max={trip.maxWeightGrams} value={trip.totalWeightGrams} />
-          <p>
-            Стоимость аренды <strong>{fmt(cost)}</strong>
-          </p>
+          <progress
+            aria-label="Использованный лимит веса"
+            max={trip.maxWeightGrams}
+            value={trip.totalWeightGrams}
+          />
+          {breakdown.length > 0 && (
+            <div className="weight-legend">
+              <h3>Вес по категориям</h3>
+              {breakdown.map(({ category, grams }) => (
+                <div key={category}>
+                  <span>{label(categories, category)}</span>
+                  <b>{fmt(grams)} г</b>
+                  <meter
+                    min={0}
+                    max={Math.max(1, trip.totalWeightGrams)}
+                    value={grams}
+                    aria-label={label(categories, category)}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
           <p>
             Бюджет <strong>{fmt(trip.budget)}</strong>
           </p>

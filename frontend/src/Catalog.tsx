@@ -101,176 +101,188 @@ export function Catalog({ user }: { user: Profile }) {
           <button onClick={() => setEdit(null)}>Отмена</button>
         </section>
       )}
-      <button
-        className="filter-toggle"
-        aria-expanded={showFilters}
-        onClick={() => setShowFilters(!showFilters)}
-      >
-        Фильтры · {Object.keys(filter).length}
-      </button>
-      <section className={"panel filters " + (showFilters ? "expanded" : "")}>
-        {[
-          ["category", "Категория", categories],
-          ["season", "Сезон", seasons],
-          ["waterproofRating", "Влагозащита", water],
-        ].map(([k, title, opts]) => (
-          <label key={String(k)}>
-            {String(title)}
-            <select
-              value={filter[String(k)] || ""}
-              onChange={(e) => change(String(k), e.target.value)}
+      <div className="outfitter">
+        <aside className="filter-rail">
+          <button
+            className="filter-toggle"
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters(!showFilters)}
+          >
+            Фильтры · {Object.keys(filter).length}
+          </button>
+          <section
+            className={"panel filters " + (showFilters ? "expanded" : "")}
+          >
+            <h2>Фильтры</h2>
+            {[
+              ["category", "Категория", categories],
+              ["season", "Сезон", seasons],
+              ["waterproofRating", "Влагозащита", water],
+            ].map(([k, title, opts]) => (
+              <label key={String(k)}>
+                {String(title)}
+                <select
+                  value={filter[String(k)] || ""}
+                  onChange={(e) => change(String(k), e.target.value)}
+                >
+                  <option value="">Все</option>
+                  {options(opts as Record<string, string>)}
+                </select>
+              </label>
+            ))}
+            {[
+              ["maxWeightGrams", "Вес до, г"],
+              ["minPrice", "Цена от"],
+              ["maxPrice", "Цена до"],
+            ].map(([k, t]) => (
+              <label key={k}>
+                {t}
+                <input
+                  type="number"
+                  min="0"
+                  value={filter[k] || ""}
+                  onChange={(e) => change(k, e.target.value)}
+                />
+              </label>
+            ))}
+            <button
+              onClick={() => {
+                setFilter({});
+                setPage(0);
+              }}
             >
-              <option value="">Все</option>
-              {options(opts as Record<string, string>)}
-            </select>
-          </label>
-        ))}
-        {[
-          ["maxWeightGrams", "Вес до, г"],
-          ["minPrice", "Цена от"],
-          ["maxPrice", "Цена до"],
-        ].map(([k, t]) => (
-          <label key={k}>
-            {t}
-            <input
-              type="number"
-              min="0"
-              value={filter[k] || ""}
-              onChange={(e) => change(k, e.target.value)}
-            />
-          </label>
-        ))}
-        <button
-          onClick={() => {
-            setFilter({});
-            setPage(0);
-          }}
-        >
-          Сбросить
-        </button>
-      </section>
-      <div className="chips">
-        {Object.entries(filter).map(([k, v]) => (
-          <button
-            key={k}
-            onClick={() => change(k, "")}
-            aria-label={"Удалить фильтр " + v}
-          >
-            {label({ ...categories, ...seasons, ...water }, v)}{" "}
-            {
-              (
+              Сбросить
+            </button>
+          </section>
+        </aside>
+        <div className="shop-results">
+          <div className="chips">
+            {Object.entries(filter).map(([k, v]) => (
+              <button
+                key={k}
+                onClick={() => change(k, "")}
+                aria-label={"Удалить фильтр " + v}
+              >
+                {label({ ...categories, ...seasons, ...water }, v)}{" "}
                 {
-                  maxWeightGrams: "г максимум",
-                  minPrice: "цена от",
-                  maxPrice: "цена до",
-                } as Record<string, string>
-              )[k]
-            }{" "}
-            ×
-          </button>
-        ))}
-        {Object.keys(filter).length > 0 && (
-          <button
-            onClick={() => {
-              setFilter({});
-              setPage(0);
-            }}
-          >
-            Сбросить все
-          </button>
-        )}
-      </div>
-      <Note error={action.error || list.error || ward.error} />
-      {!list.data && !list.error && <p>Загружаем каталог…</p>}
-      {list.data && (
-        <>
-          <p className="muted">
-            Найдено предметов: {list.data.page.totalElements}
-          </p>
-          <div className="cards">
-            {list.data.content.map((g) => (
-              <article className="panel product" key={g.id}>
-                <GearPhoto name={g.name} category={g.category} />
-                <small>{label(categories, g.category)}</small>
-                <h2>{g.name}</h2>
-                <p>
-                  {fmt(g.weightGrams)} г · {g.minTemperatureC} °C ·{" "}
-                  {label(seasons, g.season)}
-                </p>
-                <details>
-                  <summary>Характеристики</summary>
-                  <p>
-                    {label(water, g.waterproofRating)} · {fmt(g.volumeLiters)} л
-                    · износ {g.wearPercent}%
-                  </p>
-                </details>
-                <p>
-                  Цена аренды <b>{fmt(g.rentalPrice)}</b>
-                </p>
-                <p>
-                  {g.availableQuantity === 0
-                    ? "Нет свободных"
-                    : "Свободно: " + (g.availableQuantity ?? "Нет данных")}{" "}
-                  · В резерве: {g.reservedQuantity ?? "Нет данных"}
-                </p>
-                <div className="actions">
-                  <button
-                    disabled={
-                      action.busy ||
-                      !ward.data ||
-                      ward.data.some((w) => w.gearItemId === g.id)
-                    }
-                    onClick={() =>
-                      action.run(async () => {
-                        await api("/wardrobe", "POST", { gearItemId: g.id });
-                        refresh(rev + 1);
-                      })
-                    }
-                  >
-                    <Backpack />
-                    {ward.data?.some((w) => w.gearItemId === g.id)
-                      ? "В гардеробе"
-                      : "В гардероб"}
-                  </button>
-                  {admin && (
-                    <>
+                  (
+                    {
+                      maxWeightGrams: "г максимум",
+                      minPrice: "цена от",
+                      maxPrice: "цена до",
+                    } as Record<string, string>
+                  )[k]
+                }{" "}
+                ×
+              </button>
+            ))}
+            {Object.keys(filter).length > 0 && (
+              <button
+                onClick={() => {
+                  setFilter({});
+                  setPage(0);
+                }}
+              >
+                Сбросить все
+              </button>
+            )}
+          </div>
+          <Note error={action.error || list.error || ward.error} />
+          {!list.data && !list.error && <p>Загружаем каталог…</p>}
+          {list.data && (
+            <>
+              <p className="muted">
+                Найдено предметов: {list.data.page.totalElements}
+              </p>
+              <div className="shop-grid">
+                {list.data.content.map((g) => (
+                  <article className="panel product" key={g.id}>
+                    <GearPhoto name={g.name} category={g.category} />
+                    <small>{label(categories, g.category)}</small>
+                    <h2>{g.name}</h2>
+                    <p>
+                      {fmt(g.weightGrams)} г · {g.minTemperatureC} °C ·{" "}
+                      {label(seasons, g.season)}
+                    </p>
+                    <details>
+                      <summary>Характеристики</summary>
+                      <p>
+                        {label(water, g.waterproofRating)} ·{" "}
+                        {fmt(g.volumeLiters)} л · износ {g.wearPercent}%
+                      </p>
+                    </details>
+                    <p className="rent-price">
+                      Цена аренды <b>{fmt(g.rentalPrice)}</b>
+                    </p>
+                    <p>
+                      {g.availableQuantity === 0
+                        ? "Нет свободных"
+                        : "Свободно: " +
+                          (g.availableQuantity ?? "Нет данных")}{" "}
+                      · В резерве: {g.reservedQuantity ?? "Нет данных"}
+                    </p>
+                    <div className="actions">
                       <button
-                        onClick={() => {
-                          setEdit(g);
-                          window.scrollTo(0, 0);
-                        }}
-                      >
-                        Изменить
-                      </button>
-                      <button
-                        disabled={action.busy}
+                        disabled={
+                          action.busy ||
+                          !ward.data ||
+                          ward.data.some((w) => w.gearItemId === g.id)
+                        }
                         onClick={() =>
-                          confirm("Удалить предмет «" + g.name + "»?") &&
                           action.run(async () => {
-                            await api("/gear/" + g.id, "DELETE");
+                            await api("/wardrobe", "POST", {
+                              gearItemId: g.id,
+                            });
                             refresh(rev + 1);
                           })
                         }
                       >
-                        Удалить
+                        <Backpack />
+                        {ward.data?.some((w) => w.gearItemId === g.id)
+                          ? "В гардеробе"
+                          : "В гардероб"}
                       </button>
-                    </>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-          {!list.data.content.length && (
-            <p>Подходящих предметов нет. Попробуйте изменить фильтры.</p>
+                      {admin && (
+                        <>
+                          <button
+                            onClick={() => {
+                              setEdit(g);
+                              window.scrollTo(0, 0);
+                            }}
+                          >
+                            Изменить
+                          </button>
+                          <button
+                            disabled={action.busy}
+                            onClick={() =>
+                              confirm("Удалить предмет «" + g.name + "»?") &&
+                              action.run(async () => {
+                                await api("/gear/" + g.id, "DELETE");
+                                refresh(rev + 1);
+                              })
+                            }
+                          >
+                            Удалить
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              {!list.data.content.length && (
+                <p>Подходящих предметов нет. Попробуйте изменить фильтры.</p>
+              )}
+              <Pager
+                page={page}
+                total={list.data.page.totalElements}
+                size={12}
+                onChange={setPage}
+              />
+            </>
           )}
-          <Pager
-            page={page}
-            total={list.data.page.totalElements}
-            size={12}
-            onChange={setPage}
-          />
-        </>
-      )}
+        </div>
+      </div>
     </>
   );
 }
