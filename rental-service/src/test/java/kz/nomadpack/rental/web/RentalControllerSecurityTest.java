@@ -14,6 +14,7 @@ import kz.nomadpack.rental.application.RentalService;
 import kz.nomadpack.rental.config.ServiceSecurity;
 import kz.nomadpack.rental.config.TokenConfig;
 import kz.nomadpack.rental.domain.InvalidRentalStateException;
+import kz.nomadpack.rental.domain.RentalNotFoundException;
 import kz.nomadpack.rental.domain.RentalStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,12 +23,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @WebMvcTest(RentalController.class)
+@ActiveProfiles("test")
 @Import({ServiceSecurity.class, TokenConfig.class, ProblemHandler.class})
 @TestPropertySource(properties = "JWT_SECRET=test-secret-test-secret-test-secret-123")
 class RentalControllerSecurityTest {
@@ -132,6 +135,36 @@ class RentalControllerSecurityTest {
 
         mvc.perform(get("/api/v1/rentals/" + orderId).with(as(UUID.randomUUID(), "ROLE_HIKER")))
                 .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void invalidFilterRangeAndMissingOrderReturnProblemJson() throws Exception {
+        UUID hiker = UUID.randomUUID();
+        UUID expeditionId = UUID.randomUUID();
+
+        mvc.perform(get("/api/v1/rentals?minTotal=5000&maxTotal=1000").with(as(hiker, "ROLE_HIKER")))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        when(rentalService.getByExpeditionId(any(), any()))
+                .thenThrow(new RentalNotFoundException("Rental order not found for expedition: " + expeditionId));
+
+        mvc.perform(get("/api/v1/rentals/by-expedition/" + expeditionId).with(as(hiker, "ROLE_HIKER")))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void guideCannotDeleteOrderAndUnauthenticatedCancelIs401() throws Exception {
+        UUID orderId = UUID.randomUUID();
+
+        mvc.perform(delete("/api/v1/rentals/" + orderId).with(as(UUID.randomUUID(), "ROLE_GUIDE")))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        mvc.perform(post("/api/v1/rentals/" + orderId + "/cancel"))
+                .andExpect(status().isUnauthorized())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 }

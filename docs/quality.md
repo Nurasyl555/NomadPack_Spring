@@ -22,9 +22,16 @@ management.endpoint.health.show-details=always
 - `nomadpack_rentals_confirmed_total` — count of confirmed rental orders.
 - `nomadpack_rentals_rejected_total{reason=...}` — count of rejected orders (`INSUFFICIENT_BUDGET`, `PAYMENT_DECLINED`).
 - `nomadpack_rentals_cancelled_total` — count of cancelled orders.
-- `nomadpack_rentals_amount` — distribution summary of confirmed rental amounts.
+- `nomadpack_rentals_amount` — distribution summary (`count`, `sum`, `max`) of confirmed rental amounts.
 
-Scraped every 10s by Prometheus (`ops/prometheus.yml`).
+Scraped every 10s by Prometheus (`ops/prometheus.yml`) and exposed locally at `http://127.0.0.1:9090` (configurable via `PROMETHEUS_PORT`).
+
+Useful PromQL queries for the defence demo:
+
+- `nomadpack_rentals_confirmed_total`
+- `nomadpack_rentals_rejected_total`
+- `sum by (reason) (nomadpack_rentals_rejected_total)`
+- `nomadpack_rentals_amount_sum`
 
 ## 4. Testcontainers Integration Test Template
 
@@ -41,3 +48,17 @@ static KafkaContainer kafka = new KafkaContainer("apache/kafka-native:3.8.1");
 ```
 
 Note: `@Testcontainers(disabledWithoutDocker = true)` keeps `mvn test` working when Docker is stopped while executing full integration tests whenever Docker is available.
+
+## 5. Defence Verification Commands (Probes, Logs & DLT)
+
+- **Health & Readiness (via Gateway or container):**
+  - `GET http://127.0.0.1:8080/actuator/health`
+  - `docker compose exec -T rental-service bash -ec "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health/readiness HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; cat <&3"`
+- **Correlated JSON Logs across Services:**
+  - `docker compose logs api-gateway expedition-service rental-service | grep "demo-saga-ok-confirm"`
+- **Dead-Letter Topic (DLT) Inspection:**
+  - Send malformed JSON to `expedition.confirm.requested` and inspect `expedition.confirm.requested.DLT`:
+  ```sh
+  echo '{malformed-json' | docker compose exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic expedition.confirm.requested
+  docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic expedition.confirm.requested.DLT --from-beginning --max-messages 1 --timeout-ms 10000
+  ```
