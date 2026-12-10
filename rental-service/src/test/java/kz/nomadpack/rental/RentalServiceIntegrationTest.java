@@ -1,8 +1,12 @@
 package kz.nomadpack.rental;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -98,13 +102,29 @@ class RentalServiceIntegrationTest {
                     .isEqualTo(RentalStatus.CONFIRMED);
             assertThat(meterRegistry.get("nomadpack.rentals.confirmed").counter().count()).isGreaterThanOrEqualTo(1.0);
 
-            // Verify REST API + ownership via MockMvc
+            // Verify REST API, ownership, and X-Correlation-Id propagation via MockMvc
             mvc.perform(get("/api/v1/rentals/by-expedition/" + expOk)
+                            .header("X-Correlation-Id", "it-corr-get-01")
                             .with(jwt().jwt(j -> j.subject(hiker.toString()))
                                     .authorities(new SimpleGrantedAuthority("ROLE_HIKER"))))
                     .andExpect(status().isOk())
+                    .andExpect(header().string("X-Correlation-Id", "it-corr-get-01"))
                     .andExpect(jsonPath("$.status").value("CONFIRMED"))
                     .andExpect(jsonPath("$.lines[0].gearName").value("Зимний спальник"));
+
+            // 1b. Cancel confirmed order via REST and verify Kafka rejection + metric
+            String orderId = repository.findWithLinesByExpeditionId(expOk).orElseThrow().getId().toString();
+            mvc.perform(post("/api/v1/rentals/" + orderId + "/cancel")
+                            .header("X-Correlation-Id", "it-corr-cancel-01")
+                            .with(jwt().jwt(j -> j.subject(hiker.toString()))
+                                    .authorities(new SimpleGrantedAuthority("ROLE_HIKER"))))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("X-Correlation-Id", "it-corr-cancel-01"))
+                    .andExpect(jsonPath("$.status").value("CANCELLED"))
+                    .andExpect(jsonPath("$.rejectionReason").value("CANCELLED_BY_OWNER"));
+
+            ConsumerRecord<String, String> cancelRecord = waitForRecord(resultsConsumer, expOk.toString());
+            assertThat(json.readTree(cancelRecord.value()).get("reason").asText()).isEqualTo("CANCELLED_BY_OWNER");
 
             // 2. Failure / compensation trigger path
             UUID expFail = UUID.randomUUID();
@@ -128,6 +148,22 @@ class RentalServiceIntegrationTest {
 
             ConsumerRecord<String, String> dltRecord = waitForRecord(dltConsumer, badKey);
             assertThat(dltRecord.value()).isEqualTo("{not-valid-json");
+
+            // 4. Actuator probes (with DB) and Prometheus business metrics
+            mvc.perform(get("/actuator/health/liveness"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("UP"));
+
+            mvc.perform(get("/actuator/health/readiness"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("UP"))
+                    .andExpect(jsonPath("$.components.db.status").value("UP"));
+
+            mvc.perform(get("/actuator/prometheus"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("nomadpack_rentals_confirmed_total")))
+                    .andExpect(content().string(containsString("nomadpack_rentals_rejected_total")))
+                    .andExpect(content().string(containsString("nomadpack_rentals_cancelled_total")));
         }
     }
 
