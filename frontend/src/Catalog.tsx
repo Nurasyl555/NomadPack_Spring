@@ -70,7 +70,7 @@ export function Catalog({ user }: { user: Profile }) {
       <section className="catalog-cover">
         <Header title="Каталог снаряжения">
           <a href="/gear/credits.txt" target="_blank" rel="noreferrer">
-            Источники фото
+            Об изображениях
           </a>
           {(admin || user.role === "ROLE_GUIDE") && (
             <button onClick={() => setEdit("new")}>
