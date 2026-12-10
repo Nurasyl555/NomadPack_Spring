@@ -18,6 +18,7 @@ import kz.nomadpack.rental.domain.RentalStatus;
 import kz.nomadpack.rental.mapper.RentalMapper;
 import kz.nomadpack.rental.persistence.RentalOrderEntity;
 import kz.nomadpack.rental.persistence.RentalOrderRepository;
+import kz.nomadpack.rental.web.CreateRentalOrderRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -146,5 +147,30 @@ class RentalServiceTest {
         var auth = new TestingAuthenticationToken(otherHiker.toString(), null, "ROLE_HIKER");
         assertThatThrownBy(() -> service.getById(auth, orderId))
                 .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void createOrderDeniesReusingForeignExpeditionId() {
+        UUID expeditionId = UUID.randomUUID();
+        UUID realOwner = UUID.randomUUID();
+        UUID stranger = UUID.randomUUID();
+        var existing = new RentalOrderEntity(
+                UUID.randomUUID(), expeditionId, realOwner, RentalStatus.CONFIRMED,
+                new BigDecimal("10000.00"), new BigDecimal("5000.00"),
+                "tok", "SIM-1", null, Instant.now(), Instant.now()
+        );
+        when(repository.findWithLinesByExpeditionId(expeditionId)).thenReturn(Optional.of(existing));
+
+        var auth = new TestingAuthenticationToken(stranger.toString(), null, "ROLE_HIKER");
+        var request = new CreateRentalOrderRequest(
+                expeditionId,
+                new BigDecimal("10000.00"),
+                "tok_ok",
+                List.of(new CreateRentalOrderRequest.RentalLineRequest(1L, "Палатка", 1, new BigDecimal("5000.00")))
+        );
+
+        assertThatThrownBy(() -> service.createOrder(auth, request))
+                .isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(paymentGateway, publisher);
     }
 }
