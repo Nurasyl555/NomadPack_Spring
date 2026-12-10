@@ -42,6 +42,7 @@ export interface Detail extends Trip {
     id: string;
     gearItemId: number;
     name: string;
+    category: string;
     weightGrams: number;
     rentalPrice: number;
     quantity: number;

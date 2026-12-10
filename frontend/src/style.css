@@ -436,3 +436,214 @@ progress {
     display: none;
   }
 }
+
+/* Product plates and field journal */
+.gear-photo {
+  display: grid;
+  place-items: center;
+  background: #e8eadf;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1.65;
+  border-radius: 9px;
+  color: #466855;
+}
+.gear-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #e8eadf;
+}
+.gear-photo.thumb {
+  width: 64px;
+  height: 58px;
+  aspect-ratio: auto;
+  flex: none;
+  border-radius: 7px;
+}
+.product {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+}
+.product > .gear-photo {
+  width: calc(100% + 40px);
+  margin: -20px -20px 12px;
+  border-radius: 0;
+  border-bottom: 1px solid #d7dbcb;
+}
+.product small,
+.profile-links a {
+  font-weight: 700;
+  color: #48654e;
+}
+.product h2 {
+  margin: 2px 0 6px;
+}
+.product p {
+  margin: 2px 0;
+}
+.product .actions {
+  margin-top: auto;
+  padding-top: 12px;
+}
+.product details {
+  font-size: 0.9rem;
+  color: #4a6058;
+}
+.product summary {
+  cursor: pointer;
+}
+.picker-wide {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.picker-wide h3 {
+  margin: 4px 0 8px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chips button {
+  padding: 6px 9px;
+  font-size: 0.84rem;
+}
+.chips [aria-pressed="true"],
+.pick-list [aria-pressed="true"] {
+  border-color: #35634d;
+  background: #e2eddf;
+  box-shadow: inset 0 0 0 1px #35634d;
+}
+.pick-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 6px;
+  max-height: 250px;
+  overflow: auto;
+  padding: 3px;
+}
+.pick-list button {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 0.85rem;
+  padding: 5px;
+  line-height: 1.3;
+}
+.pick-list .thumb {
+  width: 50px;
+  height: 50px;
+}
+.filter-toggle {
+  display: none;
+}
+.packed {
+  justify-content: flex-start;
+  animation: pack-in 0.5s ease-out;
+}
+.packed button {
+  margin-left: auto;
+}
+.summary {
+  position: sticky;
+  top: 20px;
+  border-top: 4px solid #c66435;
+}
+.status {
+  animation: pack-in 0.32s ease-out;
+}
+.profile-card {
+  max-width: 760px;
+  border: 1px solid #cad4c4;
+  background: #fffef8;
+  border-radius: 18px;
+  overflow: hidden;
+}
+.profile-cover {
+  height: 130px;
+  background:
+    linear-gradient(90deg, #103c36a0, transparent),
+    url("/mountains.jpg") center 46% / cover;
+}
+.profile-body {
+  padding: 0 clamp(18px, 4vw, 40px) 26px;
+}
+.profile-body h2 {
+  font-size: 2rem;
+  overflow-wrap: anywhere;
+}
+.profile-body form {
+  max-width: 420px;
+}
+.profile-body form button {
+  margin: 10px 8px 0 0;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin-top: -34px;
+  width: 72px;
+  height: 72px;
+  background: #244e40;
+  border-radius: 50%;
+  border: 4px solid #fffef8;
+  font-weight: 700;
+  color: white;
+  font-size: 1.55rem;
+}
+.profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #d5ddce;
+}
+.profile-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+@keyframes pack-in {
+  from {
+    background-color: #e0edd4;
+    transform: translateY(3px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 800px) {
+  .filter-toggle {
+    display: inline-flex;
+  }
+  .filters:not(.expanded) {
+    display: none;
+  }
+  .summary {
+    position: static;
+  }
+  .pick-list {
+    max-height: 205px;
+  }
+  .profile-cover {
+    height: 95px;
+  }
+  .chips {
+    margin: 8px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

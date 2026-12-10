@@ -1,3 +1,5 @@
+import { GearPhoto } from "./GearPhoto";
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Backpack, Plus } from "lucide-react";
 import {
@@ -46,6 +48,7 @@ const fields: Field[] = [
   })),
 ];
 export function Catalog({ user }: { user: Profile }) {
+  const [showFilters, setShowFilters] = useState(false);
   const [filter, setFilter] = useState<Record<string, string>>({}),
     [page, setPage] = useState(0),
     [rev, refresh] = useState(0),
@@ -65,6 +68,9 @@ export function Catalog({ user }: { user: Profile }) {
   return (
     <>
       <Header title="Каталог снаряжения">
+        <a href="/gear/credits.txt" target="_blank" rel="noreferrer">
+          Источники фото
+        </a>
         {(admin || user.role === "ROLE_GUIDE") && (
           <button onClick={() => setEdit("new")}>
             <Plus />
@@ -95,7 +101,14 @@ export function Catalog({ user }: { user: Profile }) {
           <button onClick={() => setEdit(null)}>Отмена</button>
         </section>
       )}
-      <section className="panel filters">
+      <button
+        className="filter-toggle"
+        aria-expanded={showFilters}
+        onClick={() => setShowFilters(!showFilters)}
+      >
+        Фильтры · {Object.keys(filter).length}
+      </button>
+      <section className={"panel filters " + (showFilters ? "expanded" : "")}>
         {[
           ["category", "Категория", categories],
           ["season", "Сезон", seasons],
@@ -136,6 +149,37 @@ export function Catalog({ user }: { user: Profile }) {
           Сбросить
         </button>
       </section>
+      <div className="chips">
+        {Object.entries(filter).map(([k, v]) => (
+          <button
+            key={k}
+            onClick={() => change(k, "")}
+            aria-label={"Удалить фильтр " + v}
+          >
+            {label({ ...categories, ...seasons, ...water }, v)}{" "}
+            {
+              (
+                {
+                  maxWeightGrams: "г максимум",
+                  minPrice: "цена от",
+                  maxPrice: "цена до",
+                } as Record<string, string>
+              )[k]
+            }{" "}
+            ×
+          </button>
+        ))}
+        {Object.keys(filter).length > 0 && (
+          <button
+            onClick={() => {
+              setFilter({});
+              setPage(0);
+            }}
+          >
+            Сбросить все
+          </button>
+        )}
+      </div>
       <Note error={action.error || list.error || ward.error} />
       {!list.data && !list.error && <p>Загружаем каталог…</p>}
       {list.data && (
@@ -145,23 +189,29 @@ export function Catalog({ user }: { user: Profile }) {
           </p>
           <div className="cards">
             {list.data.content.map((g) => (
-              <article className="panel" key={g.id}>
+              <article className="panel product" key={g.id}>
+                <GearPhoto name={g.name} category={g.category} />
                 <small>{label(categories, g.category)}</small>
                 <h2>{g.name}</h2>
                 <p>
                   {fmt(g.weightGrams)} г · {g.minTemperatureC} °C ·{" "}
                   {label(seasons, g.season)}
                 </p>
-                <p>
-                  {label(water, g.waterproofRating)} · {fmt(g.volumeLiters)} л ·
-                  износ {g.wearPercent}%
-                </p>
+                <details>
+                  <summary>Характеристики</summary>
+                  <p>
+                    {label(water, g.waterproofRating)} · {fmt(g.volumeLiters)} л
+                    · износ {g.wearPercent}%
+                  </p>
+                </details>
                 <p>
                   Цена аренды <b>{fmt(g.rentalPrice)}</b>
                 </p>
                 <p>
-                  Свободно: {g.availableQuantity ?? "Нет данных"} · В резерве:{" "}
-                  {g.reservedQuantity ?? "Нет данных"}
+                  {g.availableQuantity === 0
+                    ? "Нет свободных"
+                    : "Свободно: " + (g.availableQuantity ?? "Нет данных")}{" "}
+                  · В резерве: {g.reservedQuantity ?? "Нет данных"}
                 </p>
                 <div className="actions">
                   <button
@@ -236,7 +286,7 @@ export function Wardrobe() {
         ward.data.length ? (
           ward.data.map((w) => (
             <article className="row" key={w.id}>
-              <Backpack />
+              <GearPhoto small name={w.name} />
               <strong>{w.name}</strong>
               <button
                 disabled={a.busy}
@@ -253,7 +303,9 @@ export function Wardrobe() {
             </article>
           ))
         ) : (
-          <p>Добавьте свои вещи из каталога снаряжения.</p>
+          <p>
+            Добавьте свои вещи из <Link to="/gear">каталога снаряжения</Link>.
+          </p>
         )
       ) : (
         !ward.error && <p>Загружаем гардероб…</p>

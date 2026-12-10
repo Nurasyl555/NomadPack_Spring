@@ -1,0 +1,28 @@
+Фотографии Wikimedia Commons. Локальные копии уменьшены и переведены в WebP. Лицензия каждого исходника распространяется на его копию.
+
+- aid. [Erste Hilfe 003 2026 02 17.jpg](https://commons.wikimedia.org/wiki/File:Erste_Hilfe_003_2026_02_17.jpg) — Friedrich Haag, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0.
+
+- down. [Mummy bag.jpg](https://commons.wikimedia.org/wiki/File:Mummy_bag.jpg) — Smack (talk), Public domain .
+
+- gps. [Garmin GPS eTrex Venture Cx.jpg](https://commons.wikimedia.org/wiki/File:Garmin_GPS_eTrex_Venture_Cx.jpg) — User:El Carlos, CC BY 3.0 https://creativecommons.org/licenses/by/3.0.
+
+- jacket. [Hard-shell-jacket.jpg](https://commons.wikimedia.org/wiki/File:Hard-shell-jacket.jpg) — No machine-readable author provided. Skarkkai assumed (based on copyright claims)., Public domain .
+
+- lamp. [Petzl Headlamp.jpg](https://commons.wikimedia.org/wiki/File:Petzl_Headlamp.jpg) — Climber.Ben.Johnson, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0.
+
+- mittens. [Canadian Mittens (9579797178).jpg](https://commons.wikimedia.org/wiki/File:Canadian_Mittens_(9579797178).jpg) — Kaarina Dillabough, CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0.
+
+- pack. [Plecak Hiker 50 L HiMountain.jpg](https://commons.wikimedia.org/wiki/File:Plecak_Hiker_50_L_HiMountain.jpg) — WrS.tm.pl, CC0 http://creativecommons.org/publicdomain/zero/1.0/deed.en.
+
+- pot. [Billycan.jpg](https://commons.wikimedia.org/wiki/File:Billycan.jpg) — alx_chief, CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0.
+
+- storm. [Backpacker tent subalpine mountains gear nps photo (22305088644).jpg](https://commons.wikimedia.org/wiki/File:Backpacker_tent_subalpine_mountains_gear_nps_photo_(22305088644).jpg) — Olympic National Park, Public domain .
+
+- stove. [JetBoil-camping-stove-atop-gas-cylinder.jpg](https://commons.wikimedia.org/wiki/File:JetBoil-camping-stove-atop-gas-cylinder.jpg) — Original photo: Dion Hinchcliffe on Flickr
+
+Modified by Gazebo on February 3, 2015 with cropping, lossless optimization, and the addition of comment and XMP-cc:License metadata., CC BY-SA 2.0 https://creativecommons.org/licenses/by-sa/2.0.
+
+- summer. [Compactsleepingbag - sleeping bag without background.png](https://commons.wikimedia.org/wiki/File:Compactsleepingbag_-_sleeping_bag_without_background.png) — Compactsleepingbag.jpg: User:James086
+derivative work: Itai (talk), Public domain .
+
+- trek. [Backpacking Tent.jpg](https://commons.wikimedia.org/wiki/File:Backpacking_Tent.jpg) — Mwanner at en.wikipedia, CC BY-SA 3.0 http://creativecommons.org/licenses/by-sa/3.0/.

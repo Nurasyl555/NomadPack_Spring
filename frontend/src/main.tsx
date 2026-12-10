@@ -126,40 +126,82 @@ function Account({
   user: Profile;
   update: (p: Profile) => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const a = useAction(),
     [saved, setSaved] = useState(false);
   return (
     <>
       <Header title="Профиль" />
-      <section className="panel narrow">
-        <p>
-          {user.email} · {label(roles, user.role)}
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const displayName = new FormData(e.currentTarget).get("name");
-            void a.run(async () => {
-              update(await api("/users/me", "PUT", { displayName }));
-              setSaved(true);
-            });
-          }}
-        >
-          <label>
-            Имя
-            <input
-              name="name"
-              maxLength={100}
-              defaultValue={user.displayName || ""}
-              onChange={() => setSaved(false)}
-            />
-          </label>
-          <Note error={a.error} />
-          <button disabled={a.busy} className="primary">
-            Сохранить
-          </button>
+      <section className="profile-card">
+        <div className="profile-cover" />
+        <div className="profile-body">
+          <div className="avatar">
+            {(
+              user.displayName
+                ?.trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0])
+                .join("") || user.email[0]
+            ).toUpperCase()}
+          </div>
+          <h2>{user.displayName || user.email}</h2>
+          <p>
+            {user.displayName && user.email + " · "}
+            {label(roles, user.role)}
+          </p>
+          {!editing && (
+            <button
+              onClick={() => {
+                setSaved(false);
+                setEditing(true);
+              }}
+            >
+              {user.displayName ? "Редактировать имя" : "Добавить имя"}
+            </button>
+          )}
+          {editing && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const displayName = new FormData(e.currentTarget).get("name");
+                void a.run(async () => {
+                  update(await api("/users/me", "PUT", { displayName }));
+                  setSaved(true);
+                  setEditing(false);
+                });
+              }}
+            >
+              <label>
+                Имя
+                <input
+                  name="name"
+                  maxLength={100}
+                  defaultValue={user.displayName || ""}
+                  onChange={() => setSaved(false)}
+                />
+              </label>
+              <Note error={a.error} />
+              <button disabled={a.busy} className="primary">
+                Сохранить
+              </button>
+              <button type="button" onClick={() => setEditing(false)}>
+                Отмена
+              </button>
+            </form>
+          )}
           {saved && <p role="status">Имя сохранено.</p>}
-        </form>
+          <div className="profile-links">
+            <NavLink to="/trips">
+              <Compass />
+              Мои походы
+            </NavLink>
+            <NavLink to="/wardrobe">
+              <Backpack />
+              Мой гардероб
+            </NavLink>
+          </div>
+        </div>
       </section>
     </>
   );

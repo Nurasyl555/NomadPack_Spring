@@ -1,3 +1,4 @@
+import { GearPhoto, CategoryIcon } from "./GearPhoto";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowUpRight, Backpack, MapPin, Plus, Star } from "lucide-react";
@@ -170,9 +171,14 @@ function Picker({
   const ward = useRead<Ward[]>(source === "OWNED" ? "/wardrobe" : null);
   const items =
     source === "OWNED"
-      ? ward.data?.map((w) => ({ id: w.gearItemId, text: w.name }))
+      ? ward.data?.map((w) => ({
+          id: w.gearItemId,
+          name: w.name,
+          text: w.name,
+        }))
       : catalog.data?.content.map((g) => ({
           id: g.id,
+          name: g.name,
           text:
             g.name + " · " + g.minTemperatureC + " °C · " + fmt(g.rentalPrice),
         }));
@@ -199,37 +205,44 @@ function Picker({
         </select>
       </label>
       {source === "RENTAL" && (
-        <label>
-          Категория
-          <select
-            value={cat}
-            onChange={(e) => {
-              setCat(e.target.value);
-              setId("");
-              setPage(0);
-            }}
-          >
-            {options(categories)}
-          </select>
-        </label>
+        <div className="picker-wide">
+          <h3>Категория снаряжения</h3>
+          <div className="chips">
+            {Object.entries(categories).map(([key, title]) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={cat === key}
+                onClick={() => {
+                  setCat(key);
+                  setPage(0);
+                  setId("");
+                }}
+              >
+                <CategoryIcon category={key} />
+                {title}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-      <label>
-        Предмет
-        <select
-          required
-          value={selected?.id || ""}
-          onChange={(e) => setId(e.target.value)}
-        >
-          {!items?.length && (
-            <option value="">{items ? "Нет предметов" : "Загружаем…"}</option>
-          )}
+      <div className="picker-wide">
+        <h3>Предмет</h3>
+        <div className="pick-list">
           {items?.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.text}
-            </option>
+            <button
+              type="button"
+              key={i.id}
+              aria-pressed={selected?.id === i.id}
+              onClick={() => setId(String(i.id))}
+            >
+              <GearPhoto small name={i.name} category={cat} />
+              <span>{i.text}</span>
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+        {!items?.length && <p>{items ? "Нет предметов" : "Загружаем…"}</p>}
+      </div>
       <label>
         Количество
         <input
@@ -432,7 +445,8 @@ export function TripDetail() {
           <h2>Состав рюкзака</h2>
           {!trip.loadout.length && <p>Рюкзак пока пуст.</p>}
           {trip.loadout.map((l) => (
-            <div className="row" key={l.id}>
+            <div className="row packed" key={l.id}>
+              <GearPhoto small name={l.name} category={l.category} />
               <div>
                 <b>{l.name}</b>
                 <p>
@@ -478,7 +492,8 @@ export function TripDetail() {
           <p>
             Вес рюкзака{" "}
             <strong>
-              {fmt(trip.totalWeightGrams)} / {fmt(trip.maxWeightGrams)} г
+              {fmt(trip.totalWeightGrams / 1000)} из{" "}
+              {fmt(trip.maxWeightGrams / 1000)} кг
             </strong>
           </p>
           <progress max={trip.maxWeightGrams} value={trip.totalWeightGrams} />
