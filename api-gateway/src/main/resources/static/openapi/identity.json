@@ -139,6 +139,136 @@
         },
         "security": []
       }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "summary": "Мой профиль",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          }
+        }
+      },
+      "put": {
+        "summary": "Изменить мой профиль",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "displayName": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              },
+              "example": {
+                "displayName": "Алихан"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "summary": "Список пользователей (администратор)",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "type": "integer",
+              "default": 20
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/users/{id}": {
+      "get": {
+        "summary": "Профиль пользователя",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/users/{id}/role": {
+      "patch": {
+        "summary": "Изменить роль (администратор)",
+        "responses": {
+          "200": {
+            "description": "Успешно"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "ROLE_HIKER",
+                      "ROLE_GUIDE",
+                      "ROLE_ADMIN"
+                    ]
+                  }
+                }
+              },
+              "example": {
+                "role": "ROLE_GUIDE"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

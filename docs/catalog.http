@@ -1,0 +1,14 @@
+@base = http://localhost:18080
+@token = replace-with-access-token
+
+### Поиск зимнего снаряжения
+GET {{base}}/api/v1/gear?season=WINTER&maxWeightGrams=3500&size=5
+Authorization: Bearer {{token}}
+
+### Забронированное количество для позиции
+GET {{base}}/api/v1/gear/1
+Authorization: Bearer {{token}}
+
+### Личный гардероб
+GET {{base}}/api/v1/wardrobe
+Authorization: Bearer {{token}}
