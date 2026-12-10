@@ -49,7 +49,7 @@ class RentalResultListener {
 
     private void updateStatus(UUID expeditionId, boolean confirmed) {
         tx.executeWithoutResult(status ->
-                repo.findForUpdate(expeditionId).ifPresent(trip -> {
+                repo.lockForRentalResult(expeditionId).ifPresent(trip -> {
                     if (trip.getStatus()
                             != ExpeditionTrip.Status.PENDING_PROVISIONING) {
                         return;

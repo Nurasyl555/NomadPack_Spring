@@ -216,6 +216,8 @@ class ExpeditionService {
                     .toList();
 
             trip.confirmPending();
+            // Lock the updated row before Kafka can deliver a rental result.
+            repo.flush();
 
             var event = new ExpeditionConfirmRequestedEvent(
                     UUID.randomUUID(),
