@@ -235,3 +235,31 @@ Authorization: Bearer {{token}}
 ### 6.2 Cancel confirmed rental order
 POST {{base}}/api/v1/rentals/{{rentalOrderId}}/cancel
 Authorization: Bearer {{token}}
+X-Correlation-Id: demo-rental-cancel-001
+
+### =====================================================================
+### 7. Observability: Prometheus Metrics, Circuit Breaker & DLT Demo
+### =====================================================================
+
+### 7.1 Query Prometheus for confirmed rentals metric (Step 5 of Defence)
+GET http://localhost:9090/api/v1/query?query=nomadpack_rentals_confirmed_total
+
+### 7.2 Query Prometheus for rejected rentals by reason
+GET http://localhost:9090/api/v1/query?query=nomadpack_rentals_rejected_total
+
+### 7.3 Query Prometheus for all scrape targets health
+GET http://localhost:9090/api/v1/targets
+
+### 7.4 Circuit Breaker Fallback Demo (Step 6 of Defence)
+# Run `docker compose stop gear-catalog-service`, execute this request -> expect 503 Service Unavailable,
+# then run `docker compose start gear-catalog-service` and re-run -> expect 200 OK.
+POST {{base}}/api/v1/expeditions/{{okTripId}}/loadout
+Authorization: Bearer {{token}}
+Content-Type: application/json
+X-Correlation-Id: demo-cb-fallback-001
+
+{
+  "gearItemId": 3,
+  "source": "OWNED",
+  "quantity": 1
+}
