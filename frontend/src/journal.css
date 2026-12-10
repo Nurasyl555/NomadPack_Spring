@@ -513,3 +513,5 @@ button:active:not(:disabled) {
     margin-bottom: 12px;
   }
 }
+.login{background:#e6eadd;grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);padding:clamp(14px,2vw,32px);gap:0}.login .photo{border-radius:24px 0 0 24px;background-position:52% center}.login .signin{background:#fffdf6;border-radius:0 24px 24px 0}.auth-modes{display:inline-flex;padding:4px;border-radius:26px;background:#edf0e6}.auth-modes button{border:0;border-radius:22px;font-size:.85rem;background:transparent}.auth-modes [aria-pressed=true]{background:var(--pine);color:white}.loginbox h2{margin:30px 0 12px;font-weight:760}.loginbox input{padding:13px;border-radius:9px}.password-toggle{border:0;background:transparent;font-size:.8rem;padding:2px 0;margin-bottom:14px}.password-wrap{display:block}
+@media(max-width:800px){.login{display:block;padding:10px;min-height:100svh}.login .photo{border-radius:16px 16px 0 0;min-height:180px}.login .signin{border-radius:0 0 16px 16px;padding:24px 18px}.loginbox h2{margin:18px 0 8px}}

@@ -9,7 +9,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  ArrowRight,
+  ArrowRight, Eye, EyeOff,
   Backpack,
   Compass,
   Layers,
@@ -38,6 +38,7 @@ function Login({
   ready: (profile: Profile) => void;
   expired: boolean;
 }) {
+  const [showPassword,setShowPassword]=useState(false);
   const [reg, setReg] = useState(false),
     a = useAction();
   return (
@@ -55,7 +56,7 @@ function Login({
       </section>
       <section className="signin">
         <div className="loginbox">
-          <Compass className="compass" size={42} />
+          <div className="auth-modes"><button type="button" aria-pressed={!reg} onClick={()=>setReg(false)}>Вход</button><button type="button" aria-pressed={reg} onClick={()=>setReg(true)}>Создать аккаунт</button></div>
           <h2>{reg ? "Создать аккаунт" : "Вход в NomadPack"}</h2>
           <p className="muted">
             {reg
@@ -96,24 +97,23 @@ function Login({
             </label>
             <label>
               Пароль
-              <input
+              <span className="password-wrap"><input
                 name="password"
-                type="password"
+                type={showPassword?"text":"password"}
                 placeholder="Минимум 8 символов"
                 autoComplete={reg ? "new-password" : "current-password"}
                 minLength={8}
                 required
-              />
+              /></span>
             </label>
+            <button className="password-toggle" type="button" aria-pressed={showPassword} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff/>:<Eye/>}{showPassword?"Скрыть пароль":"Показать пароль"}</button>
             <Note error={a.error} />
             <button disabled={a.busy} className="primary">
               {reg ? "Зарегистрироваться" : "Войти"}
               <ArrowRight />
             </button>
           </form>
-          <button className="text" onClick={() => setReg(!reg)}>
-            {reg ? "Уже есть аккаунт? Войти" : "Создать аккаунт"}
-          </button>
+
         </div>
       </section>
     </main>
