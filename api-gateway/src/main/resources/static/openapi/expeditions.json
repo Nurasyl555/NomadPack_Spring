@@ -13,8 +13,7 @@
   ],
   "security": [
     {
-      "bearerAuth": [],
-
+      "bearerAuth": []
     }
   ],
   "tags": [
