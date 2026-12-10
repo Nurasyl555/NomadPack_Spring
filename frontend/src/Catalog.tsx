@@ -1,7 +1,7 @@
-import { GearPhoto } from "./GearPhoto";
+import { GearPhoto, CategoryIcon } from "./GearPhoto";
 import { Link } from "react-router-dom";
 import { useState } from "react";
-import { Backpack, Plus } from "lucide-react";
+import { Backpack, Plus, SlidersHorizontal } from "lucide-react";
 import {
   api,
   fmt,
@@ -103,60 +103,119 @@ export function Catalog({ user }: { user: Profile }) {
           <button onClick={() => setEdit(null)}>Отмена</button>
         </section>
       )}
-      <div className="outfitter">
-        <aside className="filter-rail">
-          <button
-            className="filter-toggle"
-            aria-expanded={showFilters}
-            onClick={() => setShowFilters(!showFilters)}
+      <div className="catalog-toolbar">
+        <div
+          className="category-strip"
+          role="group"
+          aria-label="Категории снаряжения"
+        >
+          {Object.entries({ "": "Все вещи", ...categories }).map(
+            ([key, title]) => (
+              <button
+                key={key}
+                aria-pressed={(filter.category || "") === key}
+                onClick={() => change("category", key)}
+              >
+                {key && <CategoryIcon category={key} />}
+                {title}
+              </button>
+            ),
+          )}
+        </div>
+        <button
+          className="refine"
+          aria-expanded={showFilters}
+          aria-controls="advanced-filters"
+          onClick={() => setShowFilters(!showFilters)}
+        >
+          <SlidersHorizontal /> Фильтры · {Object.keys(filter).length}
+        </button>
+      </div>
+      <div
+        className={"outfitter shop-layout " + (showFilters ? "refining" : "")}
+      >
+        {showFilters && (
+          <form
+            className="refine-panel"
+            id="advanced-filters"
+            key={JSON.stringify(filter)}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const values = Object.fromEntries(
+                new FormData(e.currentTarget),
+              ) as Record<string, string>;
+              if (
+                values.minPrice &&
+                values.maxPrice &&
+                Number(values.minPrice) > Number(values.maxPrice)
+              ) {
+                const max = e.currentTarget.elements.namedItem(
+                  "maxPrice",
+                ) as HTMLInputElement;
+                max.setCustomValidity(
+                  "Максимальная цена должна быть больше или равна минимальной",
+                );
+                max.reportValidity();
+                return;
+              }
+              const next: Record<string, string> = {};
+              if (filter.category) next.category = filter.category;
+              for (const [k, v] of Object.entries(values)) if (v) next[k] = v;
+              setFilter(next);
+              setPage(0);
+              setShowFilters(false);
+            }}
           >
-            Фильтры · {Object.keys(filter).length}
-          </button>
-          <section
-            className={"panel filters " + (showFilters ? "expanded" : "")}
-          >
-            <h2>Фильтры</h2>
+            <h2>Параметры подбора</h2>
             {[
-              ["category", "Категория", categories],
               ["season", "Сезон", seasons],
               ["waterproofRating", "Влагозащита", water],
-            ].map(([k, title, opts]) => (
+            ].map(([k, t, opts]) => (
               <label key={String(k)}>
-                {String(title)}
-                <select
-                  value={filter[String(k)] || ""}
-                  onChange={(e) => change(String(k), e.target.value)}
-                >
-                  <option value="">Все</option>
+                {String(t)}
+                <select name={String(k)} defaultValue={filter[String(k)] || ""}>
+                  <option value="">Любая характеристика</option>
                   {options(opts as Record<string, string>)}
                 </select>
               </label>
             ))}
-            {[
-              ["maxWeightGrams", "Вес до, г"],
-              ["minPrice", "Цена от"],
-              ["maxPrice", "Цена до"],
-            ].map(([k, t]) => (
-              <label key={k}>
-                {t}
-                <input
-                  type="number"
-                  min="0"
-                  value={filter[k] || ""}
-                  onChange={(e) => change(k, e.target.value)}
-                />
-              </label>
-            ))}
-            <button
-              onClick={() => {
-                setFilter({});
-                setPage(0);
-              }}
+            <label>
+              Вес до, г
+              <input
+                type="number"
+                name="maxWeightGrams"
+                min="0"
+                defaultValue={filter.maxWeightGrams}
+                placeholder="Без ограничения"
+              />
+            </label>
+            <fieldset
+              onInput={(e) =>
+                e.currentTarget
+                  .querySelector<HTMLInputElement>("input[name=maxPrice]")
+                  ?.setCustomValidity("")
+              }
             >
-              Сбросить
-            </button>
-          </section>
-        </aside>
+              <legend>Цена аренды</legend>
+              {[
+                ["minPrice", "Цена от"],
+                ["maxPrice", "Цена до"],
+              ].map(([k, t]) => (
+                <input
+                  key={k}
+                  type="number"
+                  aria-label={t}
+                  placeholder={t}
+                  name={k}
+                  min="0"
+                  step="0.01"
+                  defaultValue={filter[k]}
+                />
+              ))}
+            </fieldset>
+            <button className="primary">Применить</button>
+          </form>
+        )}
         <div className="shop-results">
           <div className="chips">
             {Object.entries(filter).map(([k, v]) => (
