@@ -1,0 +1,519 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowUpRight, Backpack, MapPin, Plus, Star } from "lucide-react";
+import {
+  api,
+  ApiError,
+  fmt,
+  label,
+  seasons,
+  useRead,
+  type Detail,
+  type Gear,
+  type Order,
+  type Page,
+  type Trip,
+  type Ward,
+} from "./data";
+import {
+  categories,
+  Editor,
+  Header,
+  Note,
+  options,
+  Pager,
+  Status,
+  useAction,
+  type Field,
+} from "./ui";
+
+const tripFields: Field[] = [
+  { key: "name", title: "Название похода", maxLength: 160 },
+  { key: "destination", title: "Маршрут", maxLength: 160 },
+  { key: "season", title: "Сезон", options: seasons },
+  {
+    key: "minTemperatureC",
+    title: "Минимальная температура, °C",
+    type: "number",
+    min: -100,
+    max: 60,
+    value: -10,
+  },
+  {
+    key: "maxWeightGrams",
+    title: "Лимит веса, г",
+    type: "number",
+    min: 1,
+    value: 15000,
+  },
+  {
+    key: "budget",
+    title: "Бюджет",
+    type: "number",
+    min: 0,
+    step: "0.01",
+    value: 50000,
+  },
+];
+export function Trips() {
+  const nav = useNavigate(),
+    [create, setCreate] = useState(false),
+    [favorite, setFav] = useState(false),
+    [page, setPage] = useState(0);
+  const trips = useRead<Page<Trip>>(
+    "/expeditions?size=12&page=" + page + (favorite ? "&favorite=true" : ""),
+  );
+  return (
+    <>
+      <section className="hero">
+        <div>
+          <h1>Мои походы</h1>
+          <button className="primary" onClick={() => setCreate(true)}>
+            <Plus />
+            Создать поход
+          </button>
+        </div>
+      </section>
+      {create && (
+        <section className="panel">
+          <h2>Новый поход</h2>
+          <Editor
+            fields={tripFields}
+            submit="Сохранить поход"
+            onSave={async (v) => {
+              const t = await api<Trip>("/expeditions", "POST", v);
+              nav("/trips/" + t.id);
+            }}
+          />
+          <button onClick={() => setCreate(false)}>Отмена</button>
+        </section>
+      )}
+      <div className="tabs">
+        {["Все походы", "Избранные"].map((t, i) => (
+          <button
+            key={t}
+            aria-pressed={favorite === !!i}
+            onClick={() => {
+              setFav(!!i);
+              setPage(0);
+            }}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+      <Note error={trips.error} />
+      {trips.data ? (
+        <>
+          <div className="cards">
+            {trips.data.content.map((t) => (
+              <Link className="panel tripcard" key={t.id} to={"/trips/" + t.id}>
+                <Status value={t.status} />
+                <h2>
+                  {t.name} {t.favorite && <Star size={16} />}
+                </h2>
+                <p>
+                  <MapPin size={15} /> {t.destination}
+                </p>
+                <footer>
+                  {label(seasons, t.season)} · {t.minTemperatureC} °C{" "}
+                  <ArrowUpRight />
+                </footer>
+              </Link>
+            ))}
+          </div>
+          {!trips.data.content.length && (
+            <section className="empty">
+              <Backpack />
+              <h2>
+                {favorite
+                  ? "Пока нет избранных походов"
+                  : "Запланируйте первый поход"}
+              </h2>
+              <p>
+                {favorite
+                  ? "Отметьте звёздочкой поход, который хотите сохранить."
+                  : "Укажите маршрут, вес рюкзака и бюджет, затем выберите снаряжение."}
+              </p>
+            </section>
+          )}
+          <Pager
+            page={page}
+            total={trips.data.page.totalElements}
+            size={12}
+            onChange={setPage}
+          />
+        </>
+      ) : (
+        !trips.error && <p>Загружаем походы…</p>
+      )}
+    </>
+  );
+}
+function Picker({
+  add,
+  busy,
+}: {
+  add: (id: number, source: string, quantity: number) => void;
+  busy: boolean;
+}) {
+  const [cat, setCat] = useState("SLEEPING_BAG"),
+    [page, setPage] = useState(0),
+    [source, setSource] = useState("RENTAL"),
+    [quantity, setQuantity] = useState(1),
+    [id, setId] = useState("");
+  const catalog = useRead<Page<Gear>>(
+    source === "RENTAL"
+      ? "/gear?size=30&page=" + page + "&category=" + cat
+      : null,
+  );
+  const ward = useRead<Ward[]>(source === "OWNED" ? "/wardrobe" : null);
+  const items =
+    source === "OWNED"
+      ? ward.data?.map((w) => ({ id: w.gearItemId, text: w.name }))
+      : catalog.data?.content.map((g) => ({
+          id: g.id,
+          text:
+            g.name + " · " + g.minTemperatureC + " °C · " + fmt(g.rentalPrice),
+        }));
+  const selected = items?.find((i) => String(i.id) === id) || items?.[0];
+  return (
+    <form
+      className="editor"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (selected) add(selected.id, source, quantity);
+      }}
+    >
+      <label>
+        Источник
+        <select
+          value={source}
+          onChange={(e) => {
+            setSource(e.target.value);
+            setId("");
+          }}
+        >
+          <option value="RENTAL">Аренда</option>
+          <option value="OWNED">Мой гардероб</option>
+        </select>
+      </label>
+      {source === "RENTAL" && (
+        <label>
+          Категория
+          <select
+            value={cat}
+            onChange={(e) => {
+              setCat(e.target.value);
+              setId("");
+              setPage(0);
+            }}
+          >
+            {options(categories)}
+          </select>
+        </label>
+      )}
+      <label>
+        Предмет
+        <select
+          required
+          value={selected?.id || ""}
+          onChange={(e) => setId(e.target.value)}
+        >
+          {!items?.length && (
+            <option value="">{items ? "Нет предметов" : "Загружаем…"}</option>
+          )}
+          {items?.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.text}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Количество
+        <input
+          type="number"
+          min="1"
+          max="20"
+          required
+          value={quantity || ""}
+          onChange={(e) => setQuantity(Number(e.target.value))}
+        />
+      </label>
+      {catalog.data && (
+        <Pager
+          page={page}
+          total={catalog.data.page.totalElements}
+          size={30}
+          onChange={setPage}
+        />
+      )}
+      <Note error={catalog.error || ward.error} />
+      <button disabled={busy || !selected}>
+        <Plus />
+        Добавить в рюкзак
+      </button>
+    </form>
+  );
+}
+function Stock({ id }: { id: number }) {
+  const item = useRead<Gear>("/gear/" + id);
+  return (
+    <span>
+      {item.error ||
+        "Свободно: " +
+          (item.data ? (item.data.availableQuantity ?? "Нет данных") : "…")}
+    </span>
+  );
+}
+function Rental({ trip }: { trip: Detail }) {
+  const [order, setOrder] = useState<Order>(),
+    [err, setErr] = useState(""),
+    [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let tries = 0;
+    async function load() {
+      try {
+        const o = await api<Order>("/rentals/by-expedition/" + trip.id);
+        if (live) {
+          setOrder(o);
+          setErr("");
+        }
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof ApiError && e.status === 404 && tries++ < 20) {
+          timer = setTimeout(load, 1500);
+        } else setErr(e instanceof Error ? e.message : "Ошибка аренды");
+      }
+    }
+    void load();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [trip.id, trip.status, refresh]);
+  return (
+    <section className="panel">
+      <h2>Заказ аренды</h2>
+      <Note error={err} />
+      {order ? (
+        <>
+          <Status value={order.status} />
+          {order.lines.map((l) => (
+            <p key={l.id}>
+              {l.gearName} × {l.quantity} · {fmt(l.lineTotal)} ·{" "}
+              <Stock key={refresh} id={l.gearItemId} />
+            </p>
+          ))}
+          <p>
+            Сумма: <b>{fmt(order.totalAmount)}</b>
+          </p>
+          {order.rejectionReason && (
+            <p className="error">
+              {order.rejectionReason === "INSUFFICIENT_BUDGET"
+                ? "Бюджета недостаточно для аренды"
+                : order.rejectionReason}
+            </p>
+          )}
+        </>
+      ) : (
+        !err && <p>Получаем заказ…</p>
+      )}
+      <button onClick={() => setRefresh(refresh + 1)}>
+        Обновить заказ и остатки
+      </button>
+    </section>
+  );
+}
+export function TripDetail() {
+  const { id } = useParams(),
+    path = "/expeditions/" + id,
+    nav = useNavigate(),
+    a = useAction();
+  const [trip, setTrip] = useState<Detail>(),
+    [error, setError] = useState(""),
+    [edit, setEdit] = useState(false),
+    [poll, setPoll] = useState(0),
+    [slow, setSlow] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let count = 0;
+    setSlow(false);
+    setError("");
+    async function load() {
+      try {
+        const t = await api<Detail>(path);
+        if (!live) return;
+        setTrip(t);
+        if (t.status === "PENDING_PROVISIONING") {
+          if (count++ < 30) timer = setTimeout(load, 1500);
+          else setSlow(true);
+        }
+      } catch (e) {
+        if (live) setError((e as Error).message);
+      }
+    }
+    void load();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [path, poll]);
+  if (!trip)
+    return (
+      <>
+        <Note error={error} />
+        {!error && <p>Загружаем поход…</p>}
+      </>
+    );
+  const editable = ["DRAFT", "PACKING_FAILED"].includes(trip.status);
+  async function reload() {
+    setTrip(await api<Detail>(path));
+  }
+  const cost = trip.loadout.reduce(
+    (sum, l) => sum + (l.source === "RENTAL" ? l.rentalPrice * l.quantity : 0),
+    0,
+  );
+  return (
+    <>
+      <Link to="/trips">← Мои походы</Link>
+      <Header title={trip.name}>
+        <button
+          aria-label="Избранное"
+          aria-pressed={trip.favorite}
+          disabled={a.busy}
+          onClick={() =>
+            a.run(async () => setTrip(await api(path + "/favorite", "PATCH")))
+          }
+        >
+          <Star fill={trip.favorite ? "currentColor" : "none"} />
+        </button>
+        {editable && <button onClick={() => setEdit(!edit)}>Изменить</button>}
+        {(editable || trip.status === "CANCELLED") && (
+          <button
+            disabled={a.busy}
+            onClick={() =>
+              confirm("Удалить поход?") &&
+              a.run(async () => {
+                await api(path, "DELETE");
+                nav("/trips");
+              })
+            }
+          >
+            Удалить
+          </button>
+        )}
+      </Header>
+      <p>
+        <MapPin size={16} /> {trip.destination} · {label(seasons, trip.season)}{" "}
+        · {trip.minTemperatureC} °C
+      </p>
+      {edit && (
+        <section className="panel">
+          <Editor
+            fields={tripFields.map((f) => ({
+              ...f,
+              value: trip[f.key as keyof Trip] as string | number,
+            }))}
+            submit="Сохранить изменения"
+            onSave={async (v) => {
+              setTrip(await api(path, "PUT", v));
+              setEdit(false);
+            }}
+          />
+        </section>
+      )}
+      <div className="split">
+        <section className="panel">
+          <h2>Состав рюкзака</h2>
+          {!trip.loadout.length && <p>Рюкзак пока пуст.</p>}
+          {trip.loadout.map((l) => (
+            <div className="row" key={l.id}>
+              <div>
+                <b>{l.name}</b>
+                <p>
+                  {l.source === "OWNED" ? "Своя вещь" : "Аренда"} · {l.quantity}{" "}
+                  шт. · {fmt(l.weightGrams * l.quantity)} г
+                </p>
+              </div>
+              {editable && (
+                <button
+                  disabled={a.busy}
+                  onClick={() =>
+                    a.run(async () => {
+                      await api(path + "/loadout/" + l.id, "DELETE");
+                      await reload();
+                    })
+                  }
+                >
+                  Убрать
+                </button>
+              )}
+            </div>
+          ))}
+          {editable && (
+            <Picker
+              busy={a.busy}
+              add={(gearItemId, source, quantity) =>
+                a.run(async () => {
+                  setTrip(
+                    await api(path + "/loadout", "POST", {
+                      gearItemId,
+                      source,
+                      quantity,
+                    }),
+                  );
+                })
+              }
+            />
+          )}
+        </section>
+        <aside className="panel summary">
+          <Status value={trip.status} />
+          <h2>Готовность похода</h2>
+          <p>
+            Вес рюкзака{" "}
+            <strong>
+              {fmt(trip.totalWeightGrams)} / {fmt(trip.maxWeightGrams)} г
+            </strong>
+          </p>
+          <progress max={trip.maxWeightGrams} value={trip.totalWeightGrams} />
+          <p>
+            Стоимость аренды <strong>{fmt(cost)}</strong>
+          </p>
+          <p>
+            Бюджет <strong>{fmt(trip.budget)}</strong>
+          </p>
+          <Note error={a.error || error} />
+          {editable && (
+            <button
+              className="primary"
+              disabled={a.busy}
+              onClick={() =>
+                a.run(async () => {
+                  await api(path + "/confirm", "POST", {
+                    paymentToken: "TEST_OK",
+                  });
+                  await reload();
+                  setPoll(poll + 1);
+                })
+              }
+            >
+              Подтвердить поход
+            </button>
+          )}
+          {(slow || error) && (
+            <button onClick={() => setPoll(poll + 1)}>Обновить статус</button>
+          )}
+        </aside>
+      </div>
+      {["READY_FOR_EXPEDITION", "PACKING_FAILED"].includes(trip.status) && (
+        <Rental trip={trip} />
+      )}
+    </>
+  );
+}
