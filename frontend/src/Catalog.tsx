@@ -67,17 +67,19 @@ export function Catalog({ user }: { user: Profile }) {
   }
   return (
     <>
-      <Header title="Каталог снаряжения">
-        <a href="/gear/credits.txt" target="_blank" rel="noreferrer">
-          Источники фото
-        </a>
-        {(admin || user.role === "ROLE_GUIDE") && (
-          <button onClick={() => setEdit("new")}>
-            <Plus />
-            Создать предмет
-          </button>
-        )}
-      </Header>
+      <section className="catalog-cover">
+        <Header title="Каталог снаряжения">
+          <a href="/gear/credits.txt" target="_blank" rel="noreferrer">
+            Источники фото
+          </a>
+          {(admin || user.role === "ROLE_GUIDE") && (
+            <button onClick={() => setEdit("new")}>
+              <Plus />
+              Создать предмет
+            </button>
+          )}
+        </Header>
+      </section>
       {edit && (
         <section className="panel">
           <h2>{edit === "new" ? "Новый предмет" : "Редактировать предмет"}</h2>
@@ -214,7 +216,7 @@ export function Catalog({ user }: { user: Profile }) {
                     <p className="rent-price">
                       Цена аренды <b>{fmt(g.rentalPrice)}</b>
                     </p>
-                    <p>
+                    <p className="availability">
                       {g.availableQuantity === 0
                         ? "Нет свободных"
                         : "Свободно: " +
@@ -316,7 +318,9 @@ export function Wardrobe() {
           ))
         ) : (
           <p>
-            Добавьте свои вещи из <Link to="/gear">каталога снаряжения</Link>.
+            <Link className="catalog-cta" to="/gear">
+              Выбрать в каталоге →
+            </Link>
           </p>
         )
       ) : (
