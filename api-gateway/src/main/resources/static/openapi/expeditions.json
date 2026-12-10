@@ -3,7 +3,7 @@
   "info": {
     "title": "Экспедиции",
     "version": "0.1.0",
-    "description": "Проверка доставки события Checkpoint 2. Скопируйте id из ответа для поиска квитанции в сервисе аренды."
+    "description": "Создание походов, сбор рюкзака и подтверждение экспедиции."
   },
   "servers": [
     {
@@ -13,7 +13,16 @@
   ],
   "security": [
     {
-      "bearerAuth": []
+      "bearerAuth": [],
+
+    }
+  ],
+  "tags": [
+    {
+      "name": "Экспедиции"
+    },
+    {
+      "name": "События"
     }
   ],
   "components": {
@@ -22,54 +31,395 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Вставьте значение accessToken из ответа на запрос входа."
+        "description": "Вставьте accessToken из ответа на запрос входа."
       }
     },
     "schemas": {
-      "CheckpointEvent": {
+      "Season": {
+        "type": "string",
+        "enum": ["WINTER", "SUMMER", "EXTREME", "ALL_SEASON"]
+      },
+      "TripStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PENDING_PROVISIONING",
+          "READY_FOR_EXPEDITION",
+          "PACKING_FAILED",
+          "CANCELLED"
+        ]
+      },
+      "TripRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "destination",
+          "season",
+          "minTemperatureC",
+          "maxWeightGrams",
+          "budget"
+        ],
+        "properties": {
+          "name": { "type": "string", "maxLength": 160 },
+          "destination": { "type": "string", "maxLength": 160 },
+          "season": { "$ref": "#/components/schemas/Season" },
+          "minTemperatureC": { "type": "integer", "minimum": -100, "maximum": 60 },
+          "maxWeightGrams": { "type": "integer", "minimum": 1 },
+          "budget": { "type": "number", "minimum": 0 }
+        }
+      },
+      "LoadoutRequest": {
+        "type": "object",
+        "required": ["gearItemId", "source"],
+        "properties": {
+          "gearItemId": { "type": "integer", "format": "int64", "minimum": 1 },
+          "source": {
+            "type": "string",
+            "enum": ["OWNED", "RENTAL"]
+          },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 20 }
+        }
+      },
+      "ConfirmRequest": {
+        "type": "object",
+        "required": ["paymentToken"],
+        "properties": {
+          "paymentToken": {
+            "type": "string",
+            "description": "Для демонстрации отказа оплаты используйте DECLINE_TEST."
+          }
+        }
+      },
+      "LoadoutItem": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "correlationId": {
-            "type": "string"
+          "id": { "type": "string", "format": "uuid" },
+          "gearItemId": { "type": "integer", "format": "int64" },
+          "name": { "type": "string" },
+          "category": { "type": "string" },
+          "weightGrams": { "type": "integer" },
+          "minTemperatureC": { "type": "integer" },
+          "rentalPrice": { "type": "number" },
+          "quantity": { "type": "integer" },
+          "source": { "type": "string", "enum": ["OWNED", "RENTAL"] }
+        }
+      },
+      "TripView": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "ownerId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "destination": { "type": "string" },
+          "season": { "$ref": "#/components/schemas/Season" },
+          "minTemperatureC": { "type": "integer" },
+          "maxWeightGrams": { "type": "integer" },
+          "budget": { "type": "number" },
+          "status": { "$ref": "#/components/schemas/TripStatus" },
+          "favorite": { "type": "boolean" },
+          "totalWeightGrams": { "type": "integer" },
+          "version": { "type": "integer", "format": "int64" },
+          "loadout": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/LoadoutItem" }
           }
-        },
-        "required": [
-          "id",
-          "userId",
-          "correlationId"
-        ]
+        }
+      },
+      "TripSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "destination": { "type": "string" },
+          "season": { "$ref": "#/components/schemas/Season" },
+          "minTemperatureC": { "type": "integer" },
+          "maxWeightGrams": { "type": "integer" },
+          "budget": { "type": "number" },
+          "status": { "$ref": "#/components/schemas/TripStatus" },
+          "favorite": { "type": "boolean" }
+        }
+      },
+      "SurvivalCheck": {
+        "type": "object",
+        "properties": {
+          "passed": { "type": "boolean" },
+          "totalWeightGrams": { "type": "integer" },
+          "maxWeightGrams": { "type": "integer" },
+          "issues": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "CheckpointEvent": {
+        "type": "object",
+        "required": ["id", "userId", "correlationId"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "userId": { "type": "string", "format": "uuid" },
+          "correlationId": { "type": "string" }
+        }
       }
     }
   },
   "paths": {
+    "/api/v1/expeditions": {
+      "get": {
+        "summary": "Получить список походов",
+        "tags": ["Экспедиции"],
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/TripStatus" } },
+          { "name": "season", "in": "query", "schema": { "$ref": "#/components/schemas/Season" } },
+          { "name": "minTemp", "in": "query", "schema": { "type": "integer" } },
+          { "name": "favorite", "in": "query", "schema": { "type": "boolean" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 0, "default": 0 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Страница походов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/TripSummary" }
+                    },
+                    "page": { "type": "object" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Создать поход",
+        "tags": ["Экспедиции"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TripRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Поход создан",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripView" }
+              }
+            }
+          },
+          "400": { "description": "Некорректные данные" }
+        }
+      }
+    },
+    "/api/v1/expeditions/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "get": {
+        "summary": "Получить поход и содержимое рюкзака",
+        "tags": ["Экспедиции"],
+        "responses": {
+          "200": {
+            "description": "Поход найден",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripView" }
+              }
+            }
+          },
+          "404": { "description": "Поход не найден" },
+          "403": { "description": "Нет доступа к походу" }
+        }
+      },
+      "put": {
+        "summary": "Изменить поход",
+        "tags": ["Экспедиции"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TripRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Поход изменён",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripView" }
+              }
+            }
+          },
+          "409": { "description": "Поход нельзя изменить в текущем статусе" },
+          "422": { "description": "Лимит веса ниже текущего веса рюкзака" }
+        }
+      },
+      "delete": {
+        "summary": "Удалить черновик или отменённый поход",
+        "tags": ["Экспедиции"],
+        "responses": {
+          "204": { "description": "Поход удалён" },
+          "409": { "description": "Поход нельзя удалить в текущем статусе" }
+        }
+      }
+    },
+    "/api/v1/expeditions/{id}/loadout": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "post": {
+        "summary": "Добавить вещь из каталога в рюкзак",
+        "tags": ["Экспедиции"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoadoutRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Вещь добавлена",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripView" }
+              }
+            }
+          },
+          "404": { "description": "Поход или вещь не найдены" },
+          "409": { "description": "Вещь уже есть в рюкзаке или поход нельзя изменить" },
+          "422": { "description": "Превышен лимит веса" },
+          "503": { "description": "Каталог временно недоступен" }
+        }
+      }
+    },
+    "/api/v1/expeditions/{id}/loadout/{itemId}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        },
+        {
+          "name": "itemId",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "delete": {
+        "summary": "Удалить вещь из рюкзака",
+        "tags": ["Экспедиции"],
+        "responses": {
+          "204": { "description": "Вещь удалена" },
+          "404": { "description": "Вещь в рюкзаке не найдена" },
+          "409": { "description": "Поход нельзя изменить в текущем статусе" }
+        }
+      }
+    },
+    "/api/v1/expeditions/{id}/favorite": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "patch": {
+        "summary": "Переключить избранное",
+        "tags": ["Экспедиции"],
+        "responses": {
+          "200": {
+            "description": "Статус избранного изменён",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TripView" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/expeditions/{id}/confirm": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        },
+        {
+          "name": "X-Correlation-Id",
+          "in": "header",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "post": {
+        "summary": "Проверить и подтвердить экспедицию",
+        "description": "Проверяет вес и пригодность снаряжения, переводит поход в PENDING_PROVISIONING и публикует событие для rental-service.",
+        "tags": ["Экспедиции"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ConfirmRequest" },
+              "example": { "paymentToken": "DECLINE_TEST" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Запрос на аренду отправлен",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SurvivalCheck" }
+              }
+            }
+          },
+          "404": { "description": "Поход не найден" },
+          "409": { "description": "Поход нельзя подтвердить в текущем статусе" },
+          "422": { "description": "Не пройдена проверка веса или выживаемости" },
+          "503": { "description": "Не удалось отправить Kafka-событие" }
+        }
+      }
+    },
     "/api/v1/expeditions/checkpoint-events": {
       "post": {
-        "summary": "Отправить проверочное событие",
-        "tags": [
-          "События"
-        ],
+        "summary": "Отправить проверочное событие Checkpoint 2",
+        "tags": ["События"],
         "responses": {
           "202": {
             "description": "Принято к обработке",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckpointEvent"
-                }
+                "schema": { "$ref": "#/components/schemas/CheckpointEvent" }
               }
             }
           },
-          "401": {
-            "description": "Требуется действительный токен"
-          }
+          "401": { "description": "Требуется действительный токен" }
         }
       }
     }
