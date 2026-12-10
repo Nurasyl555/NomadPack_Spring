@@ -16,6 +16,10 @@ Microservice-based backend built with **Java 21**, **Spring Boot 3.x**, **Spring
 - [TEAM.md](TEAM.md) — Team members, owned services, and cross-cutting responsibilities.
 - [docs/architecture.md](docs/architecture.md) — Bounded context map, ubiquitous language glossary, REST APIs, and security rules.
 - [docs/flow.md](docs/flow.md) — Kafka topics, event schemas, success path, compensation flow, and DLT policy.
+- [docs/security.md](docs/security.md) — JWT contract, role rules, and ownership enforcement guide.
+- [docs/quality.md](docs/quality.md) — Actuator probes, structured logging, Prometheus metrics, and Testcontainers guide.
+- [docs/adr/](docs/adr/) — Architecture Decision Records (Kafka Saga & DLT, stateless HS256 JWT, third-party libraries).
+- [http/demo.http](http/demo.http) — Full HTTP request collection for the live defence demo scenario.
 
 ## Checkpoint 2 · локальный запуск
 
