@@ -1,6 +1,7 @@
 package kz.nomadpack.rental;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -32,6 +33,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -49,6 +51,7 @@ import org.testcontainers.kafka.KafkaContainer;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 @ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
 @TestPropertySource(properties = "JWT_SECRET=test-secret-test-secret-test-secret-123")
@@ -95,11 +98,13 @@ class RentalServiceIntegrationTest {
             ConsumerRecord<String, String> okRecord = waitForRecord(resultsConsumer, expOk.toString());
             JsonNode okNode = json.readTree(okRecord.value());
             assertThat(okNode.get("eventType").asText()).isEqualTo(RentalConfirmedEvent.EVENT_TYPE);
-            assertThat(repository.findWithLinesByExpeditionId(expOk))
-                    .isPresent()
-                    .get()
-                    .extracting(o -> o.getStatus())
-                    .isEqualTo(RentalStatus.CONFIRMED);
+            // Kafka can deliver the result before the listener's database transaction commits.
+            await().atMost(10, TimeUnit.SECONDS).untilAsserted(() ->
+                    assertThat(repository.findWithLinesByExpeditionId(expOk))
+                            .isPresent()
+                            .get()
+                            .extracting(o -> o.getStatus())
+                            .isEqualTo(RentalStatus.CONFIRMED));
             assertThat(meterRegistry.get("nomadpack.rentals.confirmed").counter().count()).isGreaterThanOrEqualTo(1.0);
 
             // Verify REST API, ownership, and X-Correlation-Id propagation via MockMvc

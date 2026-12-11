@@ -1,4 +1,7 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.application;
+
+import kz.nomadpack.gear.domain.GearDetails;
+import kz.nomadpack.gear.domain.GearEntity;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -6,7 +9,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.validation.constraints.*;
 import org.springframework.data.jpa.domain.Specification;
 
-record GearSearch(String category, @PositiveOrZero Integer maxWeightGrams, GearDetails.Season season,
+public record GearSearch(String category, @PositiveOrZero Integer maxWeightGrams, GearDetails.Season season,
                   GearDetails.WaterproofRating waterproofRating, @PositiveOrZero BigDecimal minPrice,
                   @PositiveOrZero BigDecimal maxPrice, @PositiveOrZero Integer page, @Min(1) @Max(100) Integer size) {
     @AssertTrue(message = "minPrice must not exceed maxPrice")

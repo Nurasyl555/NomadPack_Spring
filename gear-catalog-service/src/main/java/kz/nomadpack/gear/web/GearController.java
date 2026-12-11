@@ -1,4 +1,9 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.web;
+
+import kz.nomadpack.gear.application.GearSearch;
+import kz.nomadpack.gear.application.GearService;
+import kz.nomadpack.gear.domain.GearDetails;
+import kz.nomadpack.gear.domain.GearEntity;
 
 import jakarta.validation.Valid;
 import java.net.URI;

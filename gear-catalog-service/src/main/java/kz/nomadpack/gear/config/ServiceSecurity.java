@@ -1,4 +1,4 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.config;
 
 import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.Bean;
@@ -15,7 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableMethodSecurity
-class ServiceSecurity {
+public class ServiceSecurity {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         var roles = new JwtGrantedAuthoritiesConverter();

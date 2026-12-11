@@ -1,4 +1,4 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.messaging;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
