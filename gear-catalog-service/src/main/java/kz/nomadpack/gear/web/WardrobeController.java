@@ -1,4 +1,6 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.web;
+
+import kz.nomadpack.gear.application.WardrobeService;
 
 import java.net.URI;
 import java.util.*;

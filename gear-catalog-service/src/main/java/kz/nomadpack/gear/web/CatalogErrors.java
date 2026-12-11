@@ -1,4 +1,4 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.web;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;

@@ -1,12 +1,14 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.domain;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 @Entity
 @Table(name = "gear_item")
-class GearEntity {
+public class GearEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String name;
@@ -29,9 +31,17 @@ class GearEntity {
     @org.hibernate.annotations.Generated
     private int availableQuantity;
 
+    @OneToMany(mappedBy = "gear")
+    private List<WardrobeItemEntity> wardrobeItems = new ArrayList<>();
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+
     protected GearEntity() {}
 
-    void update(GearDetails details) {
+    public GearEntity(GearDetails details) { update(details); }
+
+    public void update(GearDetails details) {
         name = details.name().trim();
         category = details.category();
         weightGrams = details.weightGrams();
@@ -43,9 +53,9 @@ class GearEntity {
         wearPercent = details.wearPercent();
     }
 
-    record Item(long id, long reservedQuantity, int availableQuantity, @JsonUnwrapped GearDetails details) {}
+    public record Item(long id, long reservedQuantity, int availableQuantity, @JsonUnwrapped GearDetails details) {}
 
-    Item toItem() {
+    public Item toItem() {
         return new Item(id, reservedQuantity, availableQuantity, new GearDetails(name, category, weightGrams, minTemperatureC,
                 rentalPrice, season, waterproofRating, volumeLiters, wearPercent));
     }

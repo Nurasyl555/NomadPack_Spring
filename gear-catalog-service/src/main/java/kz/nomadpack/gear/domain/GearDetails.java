@@ -1,9 +1,9 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.domain;
 
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
-record GearDetails(
+public record GearDetails(
         @NotBlank @Size(max = 160) String name,
         @NotBlank @Pattern(regexp = "[A-Z][A-Z_0-9]{0,63}") String category,
         @NotNull @PositiveOrZero Integer weightGrams,
@@ -14,6 +14,6 @@ record GearDetails(
         @NotNull @PositiveOrZero @Digits(integer = 6, fraction = 2) BigDecimal volumeLiters,
         @NotNull @Min(0) @Max(100) Integer wearPercent) {
 
-    enum Season { WINTER, SUMMER, EXTREME, ALL_SEASON }
-    enum WaterproofRating { NONE, RESISTANT, WATERPROOF }
+    public enum Season { WINTER, SUMMER, EXTREME, ALL_SEASON }
+    public enum WaterproofRating { NONE, RESISTANT, WATERPROOF }
 }

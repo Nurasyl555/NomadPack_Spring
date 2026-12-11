@@ -105,6 +105,7 @@ services:
       context: .
       dockerfile: gear-catalog-service/Dockerfile
     environment:
+      SPRING_PROFILES_ACTIVE: docker
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -195,6 +196,8 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.5.0
+    ports:
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:

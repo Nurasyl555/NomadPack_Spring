@@ -1,4 +1,6 @@
-package kz.nomadpack.gear;
+package kz.nomadpack.gear.messaging;
+
+import kz.nomadpack.gear.application.GearService;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -9,6 +11,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import kz.nomadpack.common.events.*;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -21,6 +24,7 @@ import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(properties = "JWT_SECRET=integration-test-only-32-character-secret")
 @Testcontainers(disabledWithoutDocker = true)
+@ActiveProfiles("test")
 class PackedGearIntegrationTest {
     @Container @ServiceConnection
     static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
