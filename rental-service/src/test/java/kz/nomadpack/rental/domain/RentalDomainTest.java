@@ -19,6 +19,43 @@ class RentalDomainTest {
 
         assertThatThrownBy(() -> Money.of(new BigDecimal("-1.00")))
                 .isInstanceOf(InvalidRentalRequestException.class);
+        assertThatThrownBy(() -> price.multiply(0))
+                .isInstanceOf(InvalidRentalRequestException.class);
+        assertThat(Money.ZERO.add(price).amount()).isEqualByComparingTo("1250.50");
+        assertThat(Money.of(new BigDecimal("100.01")).exceeds(Money.of(new BigDecimal("100.00")))).isTrue();
+        assertThat(Money.of(new BigDecimal("100.00")).exceeds(Money.of(new BigDecimal("100.00")))).isFalse();
+    }
+
+    @Test
+    void rentalOrderLineValidatesGearIdNameAndQuantity() {
+        var line = RentalOrderLine.create(7L, "  Термос  ", 3, Money.of(new BigDecimal("950")));
+        assertThat(line.gearName()).isEqualTo("Термос");
+        assertThat(line.lineTotal().amount()).isEqualByComparingTo("2850.00");
+
+        assertThatThrownBy(() -> RentalOrderLine.create(0L, "Термос", 1, Money.of(BigDecimal.TEN)))
+                .isInstanceOf(InvalidRentalRequestException.class);
+        assertThatThrownBy(() -> RentalOrderLine.create(7L, "   ", 1, Money.of(BigDecimal.TEN)))
+                .isInstanceOf(InvalidRentalRequestException.class);
+        assertThatThrownBy(() -> RentalOrderLine.create(7L, "Термос", 0, Money.of(BigDecimal.TEN)))
+                .isInstanceOf(InvalidRentalRequestException.class);
+    }
+
+    @Test
+    void rejectedOrderNormalizesBlankReasonAndRequiresNonEmptyLines() {
+        var line = RentalOrderLine.create(1L, "Спальник", 1, Money.of(new BigDecimal("2500")));
+        var rejected = RentalOrder.createRejected(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                Money.of(new BigDecimal("2000")),
+                "tok_1",
+                "   ",
+                List.of(line),
+                Instant.now()
+        );
+        assertThat(rejected.getRejectionReason()).isEqualTo("PROVISIONING_REJECTED");
+
+        assertThatThrownBy(() -> RentalOrder.calculateTotal(List.of()))
+                .isInstanceOf(InvalidRentalRequestException.class);
     }
 
     @Test

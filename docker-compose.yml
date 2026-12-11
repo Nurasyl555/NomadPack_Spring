@@ -197,7 +197,7 @@ services:
   prometheus:
     image: prom/prometheus:v3.5.0
     ports:
-      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
