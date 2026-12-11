@@ -1,6 +1,11 @@
 package kz.nomadpack.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -14,6 +19,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
+import org.mockito.ArgumentCaptor;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -37,6 +44,7 @@ class AuthFlowTest {
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
 
     @Autowired MockMvc mvc;
+    @MockitoBean PasswordResetNotifier notifier;
 
     private static String credentials(String email, String password) {
         return "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}";
@@ -141,5 +149,50 @@ class AuthFlowTest {
         mvc.perform(patch("/api/users/" + adminId + "/role").header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ROLE_HIKER\"}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void forgotAndResetPasswordFlow() throws Exception {
+        String email = uniqueEmail();
+        register(email);
+        String forgot = "{\"email\":\"" + email + "\"}";
+
+        mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON).content(forgot))
+                .andExpect(status().isAccepted());
+        // повторный запрос в течение минуты письма не создаёт
+        mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON).content(forgot))
+                .andExpect(status().isAccepted());
+        var token = ArgumentCaptor.forClass(String.class);
+        verify(notifier, times(1)).send(eq(email), token.capture());
+
+        String newPassword = "BrandNew123!";
+        String reset = "{\"token\":\"" + token.getValue() + "\",\"newPassword\":\"" + newPassword + "\"}";
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(credentials(email, PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        assertThat(login(email, newPassword)).isNotBlank();
+
+        // токен одноразовый
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON).content(reset))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+    }
+
+    @Test
+    void forgotPasswordDoesNotRevealWhetherTheAccountExists() throws Exception {
+        String ghost = uniqueEmail();
+        mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + ghost + "\"}"))
+                .andExpect(status().isAccepted());
+        verify(notifier, never()).send(eq(ghost), any());
+
+        mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"not-an-email\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/reset-password").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"not-a-real-token\",\"newPassword\":\"BrandNew123!\"}"))
+                .andExpect(status().isBadRequest());
     }
 }

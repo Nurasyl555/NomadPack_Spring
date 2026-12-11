@@ -28,7 +28,9 @@ class GatewaySecurity {
                     "/openapi/*.json", "/webjars/swagger-ui/5.32.0/**").permitAll()
                 .pathMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
                 .pathMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
-                        "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                        "/api/v1/auth/register", "/api/v1/auth/login",
+                        "/api/auth/forgot-password", "/api/auth/reset-password",
+                        "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                 .anyExchange().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized))
             .oauth2ResourceServer(o -> o.authenticationEntryPoint(unauthorized).jwt(j -> {})).build();

@@ -45,6 +45,40 @@
           "email",
           "password"
         ]
+      },
+      "ForgotPassword": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "hiker@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetPassword": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Токен из ссылки в письме",
+            "example": "Zm9yLWRlbW8tb25seQ"
+          },
+          "newPassword": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8,
+            "maxLength": 72,
+            "example": "choose-a-new-password"
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
       }
     }
   },
@@ -133,6 +167,74 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "summary": "Запросить сброс пароля",
+        "description": "Всегда отвечает 202, существует ли аккаунт с таким email или нет. Ссылка действует 30 минут, не чаще одного запроса в минуту. В учебной сборке ссылка пишется в лог identity-service.",
+        "tags": [
+          "Аккаунт"
+        ],
+        "responses": {
+          "202": {
+            "description": "Если аккаунт существует, ссылка отправлена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный email"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPassword"
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "summary": "Задать новый пароль по токену",
+        "description": "Токен одноразовый и действует 30 минут. После смены пароля нужно войти заново.",
+        "tags": [
+          "Аккаунт"
+        ],
+        "responses": {
+          "204": {
+            "description": "Пароль изменён"
+          },
+          "400": {
+            "description": "Токен недействителен или истёк, либо пароль слишком короткий"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPassword"
               }
             }
           }

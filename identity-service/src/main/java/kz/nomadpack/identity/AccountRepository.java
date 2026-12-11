@@ -25,4 +25,13 @@ class AccountRepository {
                 (rs, i) -> new Account(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)), email)
                 .stream().findFirst();
     }
+
+    Optional<UUID> findIdByEmail(String email) {
+        return db.query("SELECT id FROM account WHERE email = ?", (rs, i) -> rs.getObject(1, UUID.class), email)
+                .stream().findFirst();
+    }
+
+    void updatePassword(UUID id, String passwordHash) {
+        db.update("UPDATE account SET password_hash = ? WHERE id = ?", passwordHash, id);
+    }
 }

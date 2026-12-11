@@ -54,6 +54,12 @@ call("POST", "/api/v1/auth/register", 400, body={"email": "not-an-email", "passw
 hiker_id, hiker_creds, hiker = signup()
 other_id, _, other = signup()
 call("POST", "/api/v1/auth/register", 409, body=hiker_creds)
+
+# --- забыли пароль: ответ одинаковый для существующего и несуществующего email
+call("POST", "/api/v1/auth/forgot-password", 202, body={"email": hiker_creds["email"]})
+call("POST", "/api/v1/auth/forgot-password", 202, body={"email": f"nobody-{uuid.uuid4()}@example.test"})
+call("POST", "/api/v1/auth/forgot-password", 400, body={"email": "not-an-email"})
+call("POST", "/api/v1/auth/reset-password", 400, body={"token": "not-a-real-token", "newPassword": "Password123!"})
 call("POST", "/api/v1/auth/login", 401, body={"email": hiker_creds["email"], "password": "wrong-password-1"})
 assert roles_of(hiker) == ["ROLE_HIKER"], roles_of(hiker)
 

@@ -39,15 +39,10 @@ class AuthService {
         this.timingEqualizer = passwords.encode("timing-equalizer");
     }
 
-    /** Возвращает приведённый к нижнему регистру email или бросает 400. */
     private String validate(String email, String password) {
-        String normalized = email == null ? "" : email.trim();
-        if (!normalized.matches("[^@ ]+@[^@ ]+")
-                || password == null || password.length() < 8
-                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        return normalized.toLowerCase(Locale.ROOT);
+        String normalized = PasswordPolicy.email(email);
+        PasswordPolicy.password(password);
+        return normalized;
     }
 
     UUID register(String email, String password) {
