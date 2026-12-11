@@ -6,7 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
@@ -16,13 +16,15 @@ import org.springframework.stereotype.Component;
 @Component
 class AdminBootstrap implements ApplicationRunner {
     private final JdbcTemplate db;
+    private final PasswordEncoder encoder;
     private final String email;
     private final String password;
 
-    AdminBootstrap(JdbcTemplate db,
+    AdminBootstrap(JdbcTemplate db, PasswordEncoder encoder,
                    @Value("${nomadpack.bootstrap-admin.email:}") String email,
                    @Value("${nomadpack.bootstrap-admin.password:}") String password) {
         this.db = db;
+        this.encoder = encoder;
         this.email = email.trim().toLowerCase(Locale.ROOT);
         this.password = password;
     }
@@ -35,6 +37,6 @@ class AdminBootstrap implements ApplicationRunner {
         db.update("""
                 INSERT INTO account (id, email, password_hash, role) VALUES (?, ?, ?, 'ROLE_ADMIN')
                 ON CONFLICT (email) DO NOTHING
-                """, UUID.randomUUID(), email, new BCryptPasswordEncoder().encode(password));
+                """, UUID.randomUUID(), email, encoder.encode(password));
     }
 }

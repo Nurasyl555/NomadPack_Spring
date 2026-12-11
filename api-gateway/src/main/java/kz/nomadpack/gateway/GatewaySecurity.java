@@ -2,6 +2,7 @@ package kz.nomadpack.gateway;
 
 import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.*;
+import org.springframework.security.config.Customizer;
 import org.springframework.http.*;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import reactor.core.publisher.Mono;
@@ -22,7 +23,7 @@ class GatewaySecurity {
                     """.getBytes(StandardCharsets.UTF_8);
             return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
         };
-        return http.csrf(c -> c.disable())
+        return http.csrf(c -> c.disable()).cors(Customizer.withDefaults())
             .authorizeExchange(a -> a.pathMatchers(HttpMethod.GET, "/", "/index.html", "/swagger-ui/**",
                     "/openapi/*.json", "/webjars/swagger-ui/5.32.0/**").permitAll()
                 .pathMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()

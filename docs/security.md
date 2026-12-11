@@ -60,3 +60,17 @@ class MyTest {
 
 Первый администратор: задайте `BOOTSTRAP_ADMIN_EMAIL` и `BOOTSTRAP_ADMIN_PASSWORD` в `.env` до старта identity.
 Проверка: `python3 scripts/check_security.py` (для админских шагов экспортируйте те же две переменные).
+
+## 8. CORS
+Браузерный фронтенд обращается только к gateway. На gateway (`CorsConfig`) разрешён ровно один origin из `CORS_ALLOWED_ORIGIN`
+(по умолчанию `http://localhost:3000`). Значения `*`, список через запятую, пусто или путь в URL запрещены, приложение не стартует.
+Куки не используются, `allowCredentials` выключен. CORS обрабатывается до проверки JWT, поэтому preflight `OPTIONS` не получает 401.
+В сервисах CORS не включаем, иначе заголовки задвоятся. Для другого фронтенда задайте `CORS_ALLOWED_ORIGIN=https://app.example.com` в `.env`.
+
+## 9. Уровни тестов identity-service
+| Уровень | Класс | Что проверяет |
+|---|---|---|
+| Unit (Mockito) | `AuthServiceTest` | валидация, BCrypt, дубликат = 409, выдача токена, одинаковый 401 |
+| Slice (`@WebMvcTest`) | `UserSecurityTest` | роли, ownership, 401/403 как problem+json |
+| Integration (Testcontainers) | `AuthFlowTest` | реальный PostgreSQL + Flyway + JWT, весь путь регистрация → вход → роли |
+`AuthFlowTest` требует запущенный Docker, без него пропускается (так сборка образа не падает).
