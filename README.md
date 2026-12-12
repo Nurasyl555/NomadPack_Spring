@@ -16,39 +16,61 @@ Microservice-based backend built with **Java 21**, **Spring Boot 3.x**, **Spring
 - [TEAM.md](TEAM.md) — Team members, owned services, and cross-cutting responsibilities.
 - [docs/architecture.md](docs/architecture.md) — Bounded context map, ubiquitous language glossary, REST APIs, and security rules.
 - [docs/flow.md](docs/flow.md) — Kafka topics, event schemas, success path, compensation flow, and DLT policy.
+- [docs/security.md](docs/security.md) — JWT contract, role rules, and ownership enforcement guide.
+- [docs/quality.md](docs/quality.md) — Actuator probes, structured logging, Prometheus metrics, and Testcontainers guide.
+- [docs/adr/](docs/adr/) — Architecture Decision Records (Kafka Saga & DLT, stateless HS256 JWT, third-party libraries).
+- [http/demo.http](http/demo.http) — Full HTTP request collection for the live defence demo scenario.
 
-## Checkpoint 2 · локальный запуск
+## Локальный стенд для защиты
 
-Требуются Docker с Compose и свободный порт 8080. При первом запуске скопируйте
-`.env.example` в `.env`. Замените демонстрационные пароли и JWT_SECRET (минимум
-32 символа, для генерации используйте `openssl rand -hex 32`). Если файл уже существует, добавьте недостающие переменные,
-сохранив пароль существующей базы каталога. Для другого порта задайте GATEWAY_PORT.
+Выполняйте команды из корня проекта. Для запуска бэкенда нужен Docker с Compose v2, для демо-скрипта — Python 3. По умолчанию Gateway занимает порт 8080, Prometheus — 9090, PostgreSQL каталога — 55432.
 
-Identity слушает порт 8081 внутри Compose. Gateway передаёт в сервис
-`/api/auth/**`, `/api/users/**` и `/api/admin/**`. Прежние пути с префиксом
-`/api/v1` также поддерживаются. Публичные операции — регистрация и вход.
-`JWT_EXPIRATION_MINUTES` задаёт срок новых токенов в минутах (по умолчанию 60).
-Модули команды наследуют `kz.nomadpack:nomadpack-parent:0.1.0-SNAPSHOT`.
-Базовый пакет — `kz.nomadpack`, Java 21, Spring Boot 3.5.8.
+### 1. Настройте окружение и демо-администратора
 
 ```sh
-docker compose up --build -d --wait
-docker compose ps
-python3 scripts/checkpoint2.py
+cp -n .env.example .env
 ```
 
-Сценарий регистрирует отдельного туриста, проверяет отказ для запроса без JWT и
-с неверным JWT, входит через Gateway и получает карточку снаряжения. Затем
-expedition-service публикует проверочное событие в Kafka (топик
-`checkpoint.delivery`). Rental-service сохраняет квитанцию в своей PostgreSQL.
-Сценарий сверяет ID события, пользователя и X-Correlation-Id через Gateway.
-При другом порте передайте скрипту GATEWAY_URL, например http://127.0.0.1:18080.
-Событие предназначено для проверки транспорта на Checkpoint 2. Полная сага
-резервирования описана в docs/flow.md и остаётся задачей владельцев сервисов.
+Откройте локальный `.env`. Для первого запуска задайте `GEAR_DB_PASSWORD` и `APP_DB_PASSWORD`. При повторном запуске сохраните пароли существующих баз. Для `JWT_SECRET` используйте результат `openssl rand -hex 32`. Локальный файл с секретами должен оставаться вне Git.
 
-Корневая сборка Java 21 запускается через `mvn verify`. Prometheus внутри сети
-Compose собирает /actuator/prometheus со всех пяти приложений. Базы и Kafka
-используют именованные тома. Для остановки выполните `docker compose down`.
+Для показа прав администратора заполните обе переменные в том же файле:
+
+- `BOOTSTRAP_ADMIN_EMAIL` — свободный адрес, например `admin-demo@example.test`.
+- `BOOTSTRAP_ADMIN_PASSWORD` — пароль длиной от 8 символов.
+
+При старте `identity-service` создаёт аккаунт с ролью `ROLE_ADMIN`. Если email уже занят, сервис сохраняет текущую роль и пароль этого аккаунта. Для демо в таком случае укажите свободный адрес. После изменения переменных на уже работающем стенде выполните `docker compose up -d --wait identity-service`.
+
+### 2. Поднимите стенд и проверьте вход
+
+```sh
+docker compose config --quiet
+docker compose up --build -d --wait
+docker compose ps
+export GATEWAY_URL="http://$(docker compose port api-gateway 8080)"
+curl -fsS "$GATEWAY_URL/actuator/health"
+```
+
+Команда `docker compose port` определяет фактический порт Gateway, в том числе при `GATEWAY_PORT=18080`. Для проверки администратора откройте Swagger UI по адресу `$GATEWAY_URL/swagger-ui/index.html`. В разделе «Аккаунты и вход» выполните `POST /api/v1/auth/login` с email и паролем из `.env`. Введите выданный `accessToken` в **Authorize** и вызовите `GET /api/v1/users/me`. В ответе поле `role` должно содержать `ROLE_ADMIN`.
+
+### 3. Покажите аренду, отказ и метрику
+
+1. Откройте [Prometheus](http://localhost:9090), введите запрос ниже, нажмите **Execute** и запишите текущее значение в режиме **Table**. Если ряд ещё не появился, дождитесь первого сбора метрик. На [странице Targets](http://localhost:9090/targets) у `rental-service:8080` должен быть статус **UP**.
+
+   ```promql
+   nomadpack_rentals_confirmed_total{instance="rental-service:8080"}
+   ```
+
+2. В том же терминале, где задан `GATEWAY_URL`, запустите оба сценария одной командой. Скрипт сам регистрирует туриста и работает через Gateway.
+
+   ```sh
+   python3 scripts/demo_expedition.py
+   ```
+
+3. **Успешная аренда.** Для зимнего похода с бюджетом 50 000 скрипт добавляет спальник и палатку в аренду. Покажите в выводе заказ `CONFIRMED`, поход `READY_FOR_EXPEDITION` и уменьшение остатка каждой вещи на одну единицу.
+4. **Отказ по бюджету.** Для второго похода с теми же вещами бюджет равен 1. Покажите заказ `REJECTED`, причину `INSUFFICIENT_BUDGET`, поход `PACKING_FAILED` и одинаковые остатки до и после отказа.
+5. Вернитесь в Prometheus. Через один интервал сбора (10 секунд) повторите запрос. Если параллельно никто не оформлял аренду и сервис не перезапускался, счётчик вырастет **ровно на 1**: из двух заказов подтвердился только первый.
+
+Для остановки выполните `docker compose down`. Именованные тома сохраняют пользователей, походы и остатки между запусками. Для проверки Java-модулей на компьютере с Java 21, Maven и работающим Docker выполните `mvn verify`.
 
 ## Каталог и личный гардероб
 
@@ -89,3 +111,35 @@ GET /api/v1/wardrobe возвращает собственные записи. P
 
 Контракты OpenAPI хранятся в api-gateway/src/main/resources/static/openapi.
 При изменении контроллера обновляйте контракт соответствующего сервиса в том же PR.
+
+## Веб-интерфейс NomadPack
+
+Для локальной разработки нужны Node.js 22.12+ и работающий Docker Compose с Gateway.
+После настройки корневого `.env` запустите из корня проекта:
+
+```sh
+GATEWAY_PORT=18080 docker compose up -d --wait
+cd frontend
+npm ci
+GATEWAY_URL=http://127.0.0.1:18080 npm run dev
+```
+
+Откройте http://localhost:5173. Если Gateway уже работает на стандартном порту
+8080, достаточно `npm run dev`. Все запросы браузера идут на `/api/v1`;
+Vite проксирует их на Gateway. Для проверки сборки выполните `npm run build`.
+Для локального просмотра сборки используйте `GATEWAY_URL=http://127.0.0.1:18080 npm run preview`.
+
+### Демонстрация
+
+1. Зарегистрируйте туриста и создайте «Зимний поход на БАО» с температурой −10 °C,
+   лимитом 15 000 г и бюджетом 50 000.
+2. В каталоге посмотрите свободный остаток зимнего спальника и штормовой палатки.
+   В рюкзаке добавьте по одной единице каждого предмета с источником «Аренда».
+3. Подтвердите поход. Дождитесь статуса «Поход готов» и подтверждения заказа.
+   Сверьте остатки с каталогом. При задержке Kafka нажмите «Обновить заказ и остатки».
+4. Повторите сценарий в новом походе с бюджетом 1. Заказ будет отклонён по бюджету,
+   свободный остаток сохранится.
+5. Для демо ролей войдите в аккаунт гида или администратора. После смены роли
+   войдите повторно для получения JWT с актуальными правами.
+
+Фото гор на странице входа и в списке походов — [Unsplash](https://images.unsplash.com/photo-1464822759023-fed622ff2c3b).

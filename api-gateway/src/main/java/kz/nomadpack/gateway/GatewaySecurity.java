@@ -2,6 +2,7 @@ package kz.nomadpack.gateway;
 
 import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.*;
+import org.springframework.security.config.Customizer;
 import org.springframework.http.*;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import reactor.core.publisher.Mono;
@@ -22,12 +23,14 @@ class GatewaySecurity {
                     """.getBytes(StandardCharsets.UTF_8);
             return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
         };
-        return http.csrf(c -> c.disable())
+        return http.csrf(c -> c.disable()).cors(Customizer.withDefaults())
             .authorizeExchange(a -> a.pathMatchers(HttpMethod.GET, "/", "/index.html", "/swagger-ui/**",
                     "/openapi/*.json", "/webjars/swagger-ui/5.32.0/**").permitAll()
                 .pathMatchers("/actuator/health/**", "/actuator/prometheus").permitAll()
                 .pathMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
-                        "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                        "/api/v1/auth/register", "/api/v1/auth/login",
+                        "/api/auth/forgot-password", "/api/auth/reset-password",
+                        "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password").permitAll()
                 .anyExchange().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint(unauthorized))
             .oauth2ResourceServer(o -> o.authenticationEntryPoint(unauthorized).jwt(j -> {})).build();

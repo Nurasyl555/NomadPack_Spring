@@ -53,6 +53,8 @@ class MyTest {
 |---|---|---|
 | POST | `/api/v1/auth/register` | открыт, всегда `ROLE_HIKER` |
 | POST | `/api/v1/auth/login` | открыт |
+| POST | `/api/v1/auth/forgot-password` `{"email"}` | открыт, всегда 202 |
+| POST | `/api/v1/auth/reset-password` `{"token","newPassword"}` | открыт, токен из письма |
 | GET / PUT | `/api/v1/users/me` | любой вошедший |
 | GET | `/api/v1/users/{id}` | владелец или ADMIN |
 | GET | `/api/v1/users?page=&size=` | ADMIN, `content` + `page` |
@@ -60,3 +62,27 @@ class MyTest {
 
 Первый администратор: задайте `BOOTSTRAP_ADMIN_EMAIL` и `BOOTSTRAP_ADMIN_PASSWORD` в `.env` до старта identity.
 Проверка: `python3 scripts/check_security.py` (для админских шагов экспортируйте те же две переменные).
+
+## 8. CORS
+Браузерный фронтенд обращается только к gateway. На gateway (`CorsConfig`) разрешён ровно один origin из `CORS_ALLOWED_ORIGIN`
+(по умолчанию `http://localhost:3000`). Значения `*`, список через запятую, пусто или путь в URL запрещены, приложение не стартует.
+Куки не используются, `allowCredentials` выключен. CORS обрабатывается до проверки JWT, поэтому preflight `OPTIONS` не получает 401.
+В сервисах CORS не включаем, иначе заголовки задвоятся. Для другого фронтенда задайте `CORS_ALLOWED_ORIGIN=https://app.example.com` в `.env`.
+
+## 9. Уровни тестов identity-service
+| Уровень | Класс | Что проверяет |
+|---|---|---|
+| Unit (Mockito) | `AuthServiceTest` | валидация, BCrypt, дубликат = 409, выдача токена, одинаковый 401 |
+| Slice (`@WebMvcTest`) | `UserSecurityTest` | роли, ownership, 401/403 как problem+json |
+| Integration (Testcontainers) | `AuthFlowTest` | реальный PostgreSQL + Flyway + JWT, весь путь регистрация → вход → роли |
+`AuthFlowTest` требует запущенный Docker, без него пропускается (так сборка образа не падает).
+
+## 10. Забыли пароль
+1. `POST /api/v1/auth/forgot-password` с email. Ответ всегда 202, по нему нельзя узнать, есть ли такой аккаунт.
+2. Сервис создаёт случайный токен (32 байта), в БД кладёт только его SHA-256 хеш (`password_reset_token`), токен действует 30 минут, один активный токен на аккаунт, не чаще одного запроса в минуту.
+3. Токен уходит пользователю через `PasswordResetNotifier`. В учебной сборке `LoggingPasswordResetNotifier` пишет ссылку в лог identity-service
+   (`docker compose logs identity-service | grep "password reset"`). Для продакшена нужна своя реализация с отправкой письма; токен в логах там быть не должен.
+4. `POST /api/v1/auth/reset-password` с токеном и новым паролем (8..72 байта): токен удаляется атомарно (одноразовый), пароль хешируется BCrypt, остальные токены аккаунта аннулируются.
+   Слабый пароль отклоняется до проверки токена и токен не расходует.
+5. Выданные JWT остаются действительными до истечения срока (stateless): после сброса пароля старые сессии живут максимум `JWT_EXPIRATION_MINUTES`.
+Ссылка в письме ведёт на `nomadpack.password-reset.url` (по умолчанию `http://localhost:3000/reset-password`).

@@ -29,14 +29,7 @@ def demonstrate(token, items, budget, trip_status, rental_status):
     for item in items:
         request(path + "/loadout", dict(gearItemId=item["id"], source="RENTAL", quantity=1), token)
         print(f"  {item['name']} · {item['weightGrams']} г · аренда {item['rentalPrice']}")
-
     def stock():
-        result = []
-        for item in items:
-            data = request("/gear/" + str(item["id"]), token=token)
-            print("  ОТВЕТ КАТАЛОГА:", data)  # отладка, потом можно удалить
-            result.append(data["availableQuantity"])
-        return result
 
     before = stock()
     request(path + "/confirm", {"paymentToken": "TEST_OK"}, token)

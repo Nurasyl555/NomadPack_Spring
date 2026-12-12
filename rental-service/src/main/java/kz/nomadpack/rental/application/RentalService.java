@@ -27,6 +27,7 @@ import org.slf4j.MDC;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -163,6 +164,9 @@ public class RentalService {
             String correlationId) {
         var existing = repository.findWithLinesByExpeditionId(expeditionId);
         if (existing.isPresent()) {
+            if (!existing.get().getOwnerId().equals(ownerId)) {
+                throw new AccessDeniedException("Rental order for expedition belongs to another user");
+            }
             log.info("Idempotent hit: rental order already exists for expeditionId={}", expeditionId);
             return existing.get();
         }

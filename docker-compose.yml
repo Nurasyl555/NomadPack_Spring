@@ -105,14 +105,18 @@ services:
       context: .
       dockerfile: gear-catalog-service/Dockerfile
     environment:
+      SPRING_PROFILES_ACTIVE: docker
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       GEAR_DB_HOST: gear-db
       GEAR_DB_PORT: 5432
       GEAR_DB_USER: ${GEAR_DB_USER:-gear}
       GEAR_DB_PASSWORD: ${GEAR_DB_PASSWORD}
     depends_on:
       gear-db:
+        condition: service_healthy
+      kafka:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3; read -r line <&3; [[ $$line == *' 200 '* ]]"]
@@ -171,6 +175,7 @@ services:
       dockerfile: api-gateway/Dockerfile
     environment:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:3000}
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx224m -XX:ActiveProcessorCount=2"
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
@@ -192,6 +197,8 @@ services:
 
   prometheus:
     image: prom/prometheus:v3.5.0
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:

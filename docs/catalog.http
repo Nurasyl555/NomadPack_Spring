@@ -1,0 +1,33 @@
+@base = http://localhost:18080
+@email = catalog-demo@example.test
+@password = Catalog-demo-local-2026
+
+### Зарегистрировать демонстрационного туриста один раз
+POST {{base}}/api/v1/auth/register
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+### Войти и сохранить токен для следующих запросов
+POST {{base}}/api/v1/auth/login
+Content-Type: application/json
+
+{"email":"{{email}}","password":"{{password}}"}
+
+> {% client.global.set("token", response.body.accessToken); %}
+
+### Профиль туриста
+GET {{base}}/api/v1/users/me
+Authorization: Bearer {{token}}
+
+### Поиск зимнего снаряжения
+GET {{base}}/api/v1/gear?season=WINTER&maxWeightGrams=3500&size=5
+Authorization: Bearer {{token}}
+
+### Забронированное количество для позиции
+GET {{base}}/api/v1/gear/1
+Authorization: Bearer {{token}}
+
+### Личный гардероб
+GET {{base}}/api/v1/wardrobe
+Authorization: Bearer {{token}}
