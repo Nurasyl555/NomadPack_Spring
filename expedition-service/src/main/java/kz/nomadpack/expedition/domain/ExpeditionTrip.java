@@ -1,4 +1,4 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.domain;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -6,13 +6,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import kz.nomadpack.expedition.web.ExpeditionDtos;
 
 @Entity
 @Table(name = "expedition_trip")
-class ExpeditionTrip {
-    enum Season { WINTER, SUMMER, EXTREME, ALL_SEASON }
+public class ExpeditionTrip {
+    public enum Season { WINTER, SUMMER, EXTREME, ALL_SEASON }
 
-    enum Status { DRAFT, PENDING_PROVISIONING, READY_FOR_EXPEDITION, PACKING_FAILED, CANCELLED }
+    public enum Status { DRAFT, PENDING_PROVISIONING, READY_FOR_EXPEDITION, PACKING_FAILED, CANCELLED }
 
     @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -40,12 +41,12 @@ class ExpeditionTrip {
 
     protected ExpeditionTrip() {}
 
-    ExpeditionTrip(UUID ownerId, ExpeditionDtos.TripRequest request) {
+    public ExpeditionTrip(UUID ownerId, ExpeditionDtos.TripRequest request) {
         this.ownerId = ownerId;
         update(request);
     }
 
-    void update(ExpeditionDtos.TripRequest r) {
+    public void update(ExpeditionDtos.TripRequest r) {
         name = r.name().trim();
         destination = r.destination().trim();
         season = r.season();
@@ -53,7 +54,8 @@ class ExpeditionTrip {
         maxWeightGrams = r.maxWeightGrams();
         budget = r.budget();
     }
-    boolean survivalReady() {
+
+    public boolean survivalReady() {
         boolean sleepingBag = loadout.stream().anyMatch(i ->
                 i.getCategory() != null && i.getCategory().equalsIgnoreCase("SLEEPING_BAG")
                         && i.getMinTemperatureC() <= minTemperatureC);
@@ -63,40 +65,46 @@ class ExpeditionTrip {
         return sleepingBag && tent;
     }
 
-    void confirmPending() { status = Status.PENDING_PROVISIONING; }
-    void markReady() { status = Status.READY_FOR_EXPEDITION; }
-    void markPackingFailed() { status = Status.PACKING_FAILED; }
-    int totalWeightGrams() {
+    public void confirmPending() { status = Status.PENDING_PROVISIONING; }
+    public void markReady() { status = Status.READY_FOR_EXPEDITION; }
+    public void markPackingFailed() { status = Status.PACKING_FAILED; }
+    public void markCancelled() { status = Status.CANCELLED; }
+
+    public int totalWeightGrams() {
         return loadout.stream().mapToInt(i -> i.getWeightGrams() * i.getQuantity()).sum();
     }
 
-    void addItem(LoadoutItem item) { loadout.add(item); }
+    public Weight totalWeight() { return new Weight(totalWeightGrams()); }
 
-    boolean removeItem(UUID itemId) {
+    public Weight weightLimit() { return new Weight(maxWeightGrams); }
+
+    public void addItem(LoadoutItem item) { loadout.add(item); }
+
+    public boolean removeItem(UUID itemId) {
         return loadout.removeIf(i -> itemId.equals(i.getId()));
     }
 
-    boolean hasGear(long gearItemId) {
+    public boolean hasGear(long gearItemId) {
         return loadout.stream().anyMatch(i -> i.getGearItemId() == gearItemId);
     }
 
-    boolean editable() { return status == Status.DRAFT || status == Status.PACKING_FAILED; }
+    public boolean editable() { return status == Status.DRAFT || status == Status.PACKING_FAILED; }
 
-    boolean deletable() { return editable() || status == Status.CANCELLED; }
+    public boolean deletable() { return editable() || status == Status.CANCELLED; }
 
-    void toggleFavorite() { favorite = !favorite; }
+    public void toggleFavorite() { favorite = !favorite; }
 
-    UUID getId() { return id; }
-    UUID getOwnerId() { return ownerId; }
-    String getName() { return name; }
-    String getDestination() { return destination; }
-    Season getSeason() { return season; }
-    int getMinTemperatureC() { return minTemperatureC; }
-    int getMaxWeightGrams() { return maxWeightGrams; }
-    BigDecimal getBudget() { return budget; }
-    Status getStatus() { return status; }
-    void setStatus(Status status) { this.status = status; }
-    boolean isFavorite() { return favorite; }
-    long getVersion() { return version; }
-    List<LoadoutItem> getLoadout() { return loadout; }
+    public UUID getId() { return id; }
+    public UUID getOwnerId() { return ownerId; }
+    public String getName() { return name; }
+    public String getDestination() { return destination; }
+    public Season getSeason() { return season; }
+    public int getMinTemperatureC() { return minTemperatureC; }
+    public int getMaxWeightGrams() { return maxWeightGrams; }
+    public BigDecimal getBudget() { return budget; }
+    public Status getStatus() { return status; }
+    public void setStatus(Status status) { this.status = status; }
+    public boolean isFavorite() { return favorite; }
+    public long getVersion() { return version; }
+    public List<LoadoutItem> getLoadout() { return loadout; }
 }

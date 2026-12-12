@@ -1,12 +1,13 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.persistence;
 
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
+import kz.nomadpack.expedition.domain.ExpeditionTrip;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
-interface ExpeditionRepository extends JpaRepository<ExpeditionTrip, UUID>, JpaSpecificationExecutor<ExpeditionTrip> {
+public interface ExpeditionRepository extends JpaRepository<ExpeditionTrip, UUID>, JpaSpecificationExecutor<ExpeditionTrip> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from ExpeditionTrip t where t.id = :id")

@@ -1,4 +1,4 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.config;
 
 import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.Bean;
@@ -15,7 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableMethodSecurity
-class ServiceSecurity {
+public class ServiceSecurity {
     @Bean
     SecurityFilterChain security(HttpSecurity http) throws Exception {
         // Роли лежат в claim "roles" уже с префиксом ROLE_ (см. docs/security.md)

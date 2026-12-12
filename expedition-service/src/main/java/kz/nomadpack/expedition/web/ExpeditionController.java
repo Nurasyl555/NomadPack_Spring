@@ -1,11 +1,13 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.web;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.net.URI;
 import java.util.UUID;
-import kz.nomadpack.expedition.ExpeditionDtos.*;
+import kz.nomadpack.expedition.web.ExpeditionDtos.*;
+import kz.nomadpack.expedition.application.ExpeditionService;
+import kz.nomadpack.expedition.domain.ExpeditionTrip;
 import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
