@@ -137,6 +137,32 @@ class RentalServiceTest {
         verifyNoInteractions(paymentGateway, publisher);
         verify(repository, never()).save(any());
     }
+    @Test
+    void retryAfterRejectionReevaluatesAndPublishesAgain() {
+        UUID expeditionId = UUID.randomUUID();
+        UUID ownerId = UUID.randomUUID();
+        var rejected = new RentalOrderEntity(
+                UUID.randomUUID(), expeditionId, ownerId, RentalStatus.REJECTED,
+                new BigDecimal("1.00"), new BigDecimal("6000.00"),
+                "tok_ok", null, "INSUFFICIENT_BUDGET", Instant.now(), Instant.now()
+        );
+        when(repository.findWithLinesByExpeditionId(expeditionId)).thenReturn(Optional.of(rejected));
+        when(paymentGateway.authorize(eq(expeditionId), any(), eq("tok_ok")))
+                .thenReturn(PaymentGateway.PaymentResult.success("SIM-OK"));
+        when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var event = new ExpeditionConfirmRequestedEvent(
+                UUID.randomUUID(), Instant.now(), "corr-retry", expeditionId, ownerId,
+                new BigDecimal("10000.00"), "tok_ok",
+                List.of(new RentalItemRequest(1L, "Палатка", 1, new BigDecimal("6000.00")))
+        );
+
+        var result = service.processExpeditionConfirm(event);
+
+        assertThat(result.status()).isEqualTo(RentalStatus.CONFIRMED);
+        verify(repository).delete(rejected);
+        verify(publisher).publishConfirmed(any(), eq("corr-retry"));
+    }
 
     @Test
     void getByIdDeniesNonOwnerHiker() {
