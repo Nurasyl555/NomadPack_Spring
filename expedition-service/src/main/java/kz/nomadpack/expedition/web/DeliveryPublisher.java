@@ -1,4 +1,4 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.web;
 
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;

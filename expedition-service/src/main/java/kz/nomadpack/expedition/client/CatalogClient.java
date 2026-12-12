@@ -1,4 +1,4 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.client;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;

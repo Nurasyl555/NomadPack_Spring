@@ -1,4 +1,4 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.web;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;

@@ -1,13 +1,14 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.domain;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.util.UUID;
+import kz.nomadpack.expedition.client.CatalogClient;
 
 @Entity
 @Table(name = "loadout_item")
-class LoadoutItem {
-    enum Source { OWNED, RENTAL }
+public class LoadoutItem {
+    public enum Source { OWNED, RENTAL }
 
     @Id @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -30,7 +31,7 @@ class LoadoutItem {
 
     protected LoadoutItem() {}
 
-    LoadoutItem(ExpeditionTrip trip, CatalogClient.GearInfo gear, int quantity, Source source) {
+    public LoadoutItem(ExpeditionTrip trip, CatalogClient.GearInfo gear, int quantity, Source source) {
         this.trip = trip;
         this.gearItemId = gear.id();
         this.name = gear.name();
@@ -42,13 +43,13 @@ class LoadoutItem {
         this.source = source;
     }
 
-    UUID getId() { return id; }
-    long getGearItemId() { return gearItemId; }
-    String getName() { return name; }
-    String getCategory() { return category; }
-    int getWeightGrams() { return weightGrams; }
-    int getMinTemperatureC() { return minTemperatureC; }
-    BigDecimal getRentalPrice() { return rentalPrice; }
-    int getQuantity() { return quantity; }
-    Source getSource() { return source; }
+    public UUID getId() { return id; }
+    public long getGearItemId() { return gearItemId; }
+    public String getName() { return name; }
+    public String getCategory() { return category; }
+    public int getWeightGrams() { return weightGrams; }
+    public int getMinTemperatureC() { return minTemperatureC; }
+    public BigDecimal getRentalPrice() { return rentalPrice; }
+    public int getQuantity() { return quantity; }
+    public Source getSource() { return source; }
 }

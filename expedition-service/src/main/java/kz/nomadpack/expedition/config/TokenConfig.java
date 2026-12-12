@@ -1,4 +1,4 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.config;
 
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,7 +8,7 @@ import org.springframework.security.oauth2.jwt.*;
 import java.nio.charset.StandardCharsets;
 
 @Configuration
-class TokenConfig {
+public class TokenConfig {
     @Bean
     SecretKeySpec signingKey(@Value("${JWT_SECRET}") String secret) {
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);

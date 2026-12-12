@@ -1,19 +1,22 @@
-package kz.nomadpack.expedition;
+package kz.nomadpack.expedition.application;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import java.util.UUID;
-import java.util.function.Supplier;
-import kz.nomadpack.common.events.ExpeditionConfirmRequestedEvent;
-import java.time.Instant;
-import java.time.Instant;
-import kz.nomadpack.common.events.ExpeditionConfirmRequestedEvent;
-import kz.nomadpack.common.events.RentalItemRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.criteria.Predicate;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import kz.nomadpack.common.events.ExpeditionConfirmRequestedEvent;
+import kz.nomadpack.common.events.RentalItemRequest;
 import kz.nomadpack.common.security.Ownership;
-import kz.nomadpack.expedition.ExpeditionDtos.*;
+import kz.nomadpack.expedition.client.CatalogClient;
+import kz.nomadpack.expedition.domain.ExpeditionTrip;
+import kz.nomadpack.expedition.domain.LoadoutItem;
+import kz.nomadpack.expedition.mapper.ExpeditionMapper;
+import kz.nomadpack.expedition.persistence.ExpeditionRepository;
+import kz.nomadpack.expedition.web.ExpeditionDtos.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -26,31 +29,29 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.concurrent.TimeUnit;
-
 @Service
-class ExpeditionService {
+public class ExpeditionService {
     private final ExpeditionRepository repo;
     private final CatalogClient catalog;
     private final TransactionTemplate tx;
     private final KafkaTemplate<String, String> kafka;
     private final ObjectMapper objectMapper;
 
-    ExpeditionService(ExpeditionRepository repo, CatalogClient catalog, PlatformTransactionManager txManager, KafkaTemplate kafka, ObjectMapper objectMapper) {
+    public ExpeditionService(ExpeditionRepository repo, CatalogClient catalog, PlatformTransactionManager txManager,
+                             KafkaTemplate<String, String> kafka, ObjectMapper objectMapper) {
         this.repo = repo;
         this.catalog = catalog;
         this.tx = new TransactionTemplate(txManager);
-        this.kafka= kafka;
-        this.objectMapper= objectMapper;
-
+        this.kafka = kafka;
+        this.objectMapper = objectMapper;
     }
 
     // ---------- чтение ----------
 
-    Page<TripSummary> list(Authentication auth, ExpeditionTrip.Status status, ExpeditionTrip.Season season,
-                           Integer minTemp, Boolean favorite, int page, int size) {
-        // Админ видит все походы, остальные только свои
-        UUID owner = Ownership.isAdmin(auth) ? null : Ownership.userId(auth);
+    public Page<TripSummary> list(Authentication auth, ExpeditionTrip.Status status, ExpeditionTrip.Season season,
+                                  Integer minTemp, Boolean favorite, int page, int size) {
+        // Админ и гид видят все походы, турист только свои
+        UUID owner = (Ownership.isAdmin(auth) || isGuide(auth)) ? null : Ownership.userId(auth);
         Specification<ExpeditionTrip> spec = (root, query, cb) -> {
             var p = new ArrayList<Predicate>();
             if (owner != null) p.add(cb.equal(root.get("ownerId"), owner));
@@ -61,23 +62,23 @@ class ExpeditionService {
             return cb.and(p.toArray(Predicate[]::new));
         };
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        return repo.findAll(spec, pageable).map(TripSummary::from);
+        return repo.findAll(spec, pageable).map(ExpeditionMapper::toSummary);
     }
 
-    TripView get(Authentication auth, UUID id) {
+    public TripView get(Authentication auth, UUID id) {
         var trip = repo.findWithLoadout(id).orElseThrow(() -> notFound(id));
-        Ownership.requireOwnerOrAdmin(auth, trip.getOwnerId());
-        return TripView.from(trip);
+        if (!isGuide(auth)) Ownership.requireOwnerOrAdmin(auth, trip.getOwnerId());
+        return ExpeditionMapper.toView(trip);
     }
 
     // ---------- поход ----------
 
-    TripView create(Authentication auth, TripRequest request) {
+    public TripView create(Authentication auth, TripRequest request) {
         var trip = new ExpeditionTrip(Ownership.userId(auth), request);
-        return inTx(() -> TripView.from(repo.save(trip)));
+        return inTx(() -> ExpeditionMapper.toView(repo.save(trip)));
     }
 
-    TripView update(Authentication auth, UUID id, TripRequest request) {
+    public TripView update(Authentication auth, UUID id, TripRequest request) {
         return inTx(() -> {
             var trip = loadOwned(auth, id);
             requireEditable(trip);
@@ -86,32 +87,33 @@ class ExpeditionService {
                         "New weight limit is below the current backpack weight (" + trip.totalWeightGrams() + " g)");
             }
             trip.update(request);
-            return TripView.from(trip);
+            return ExpeditionMapper.toView(trip);
         });
     }
 
-    void delete(Authentication auth, UUID id) {
+    public void delete(Authentication auth, UUID id) {
         inTx(() -> {
             var trip = loadOwned(auth, id);
             if (!trip.deletable()) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Expedition in status " + trip.getStatus() + " cannot be deleted");
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Expedition in status " + trip.getStatus() + " cannot be deleted");
             }
             repo.delete(trip);
             return null;
         });
     }
 
-    TripView toggleFavorite(Authentication auth, UUID id) {
+    public TripView toggleFavorite(Authentication auth, UUID id) {
         return inTx(() -> {
             var trip = loadOwned(auth, id);
             trip.toggleFavorite();
-            return TripView.from(trip);
+            return ExpeditionMapper.toView(trip);
         });
     }
 
     // ---------- рюкзак ----------
 
-    TripView addItem(Authentication auth, String bearerToken, UUID id, LoadoutRequest request) {
+    public TripView addItem(Authentication auth, String bearerToken, UUID id, LoadoutRequest request) {
         // Быстрые проверки до похода в каталог, чтобы не дёргать его зря
         var head = repo.findById(id).orElseThrow(() -> notFound(id));
         Ownership.requireOwnerOrAdmin(auth, head.getOwnerId());
@@ -124,7 +126,8 @@ class ExpeditionService {
             var trip = loadOwned(auth, id);
             requireEditable(trip);
             if (trip.hasGear(gear.id())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Gear item " + gear.id() + " is already in the backpack");
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Gear item " + gear.id() + " is already in the backpack");
             }
             int quantity = request.quantityOrOne();
             long newTotal = (long) trip.totalWeightGrams() + (long) gear.weightGrams() * quantity;
@@ -133,11 +136,11 @@ class ExpeditionService {
                         "Weight limit exceeded: " + newTotal + " g of " + trip.getMaxWeightGrams() + " g");
             }
             trip.addItem(new LoadoutItem(trip, gear, quantity, request.source()));
-            return TripView.from(trip);
+            return ExpeditionMapper.toView(trip);
         });
     }
 
-    void removeItem(Authentication auth, UUID id, UUID itemId) {
+    public void removeItem(Authentication auth, UUID id, UUID itemId) {
         inTx(() -> {
             var trip = loadOwned(auth, id);
             requireEditable(trip);
@@ -148,36 +151,13 @@ class ExpeditionService {
         });
     }
 
-    // ---------- внутреннее ----------
+    // ---------- Survival Check и подтверждение ----------
 
-    private ExpeditionTrip loadOwned(Authentication auth, UUID id) {
-        var trip = repo.findForUpdate(id).orElseThrow(() -> notFound(id));
-        Ownership.requireOwnerOrAdmin(auth, trip.getOwnerId());
-        return trip;
-    }
-
-    private static void requireEditable(ExpeditionTrip trip) {
-        if (!trip.editable()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Expedition in status " + trip.getStatus() + " cannot be changed");
-        }
-    }
-
-    private static ResponseStatusException notFound(UUID id) {
-        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Expedition " + id + " not found");
-    }
-
-    private <T> T inTx(Supplier<T> work) {
-        return tx.execute(status -> work.get());
-    }
-
-
-
-    SurvivalCheck checkSurvival(Authentication auth, UUID id) {
+    public SurvivalCheck checkSurvival(Authentication auth, UUID id) {
         var trip = repo.findWithLoadout(id).orElseThrow(() -> notFound(id));
         Ownership.requireOwnerOrAdmin(auth, trip.getOwnerId());
-        var issues = new java.util.ArrayList<String>();
-        if (trip.totalWeightGrams() > trip.getMaxWeightGrams()) {
+        var issues = new ArrayList<String>();
+        if (trip.totalWeight().exceeds(trip.weightLimit())) {
             issues.add("Превышен лимит веса рюкзака");
         }
         if (!trip.survivalReady()) {
@@ -187,33 +167,28 @@ class ExpeditionService {
                 trip.getMaxWeightGrams(), List.copyOf(issues));
     }
 
-    SurvivalCheck confirm(
-            Authentication auth,
-            UUID id,
-            String correlationId,
-            String paymentToken
-    ) {
+    public SurvivalCheck confirm(Authentication auth, UUID id, String correlationId, String paymentToken) {
         return inTx(() -> {
             var trip = loadOwned(auth, id);
             requireEditable(trip);
 
             var check = checkSurvival(auth, id);
             if (!check.passed()) {
-                throw new ResponseStatusException(
-                        HttpStatus.UNPROCESSABLE_ENTITY,
-                        String.join("; ", check.issues())
-                );
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        String.join("; ", check.issues()));
             }
 
             var rentalItems = trip.getLoadout().stream()
                     .filter(i -> i.getSource() == LoadoutItem.Source.RENTAL)
-                    .map(i -> new RentalItemRequest(
-                            i.getGearItemId(),
-                            i.getName(),
-                            i.getQuantity(),
-                            i.getRentalPrice()
-                    ))
+                    .map(i -> new RentalItemRequest(i.getGearItemId(), i.getName(), i.getQuantity(),
+                            i.getRentalPrice()))
                     .toList();
+
+            // Всё своё, арендовать нечего: сразу готов, в Kafka не пишем
+            if (rentalItems.isEmpty()) {
+                trip.markReady();
+                return check;
+            }
 
             trip.confirmPending();
             // Lock the updated row before Kafka can deliver a rental result.
@@ -246,5 +221,32 @@ class ExpeditionService {
 
             return check;
         });
+    }
+
+    // ---------- внутреннее ----------
+
+    private ExpeditionTrip loadOwned(Authentication auth, UUID id) {
+        var trip = repo.findForUpdate(id).orElseThrow(() -> notFound(id));
+        Ownership.requireOwnerOrAdmin(auth, trip.getOwnerId());
+        return trip;
+    }
+
+    private static void requireEditable(ExpeditionTrip trip) {
+        if (!trip.editable()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Expedition in status " + trip.getStatus() + " cannot be changed");
+        }
+    }
+
+    private static ResponseStatusException notFound(UUID id) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Expedition " + id + " not found");
+    }
+
+    private static boolean isGuide(Authentication auth) {
+        return auth.getAuthorities().stream().anyMatch(a -> "ROLE_GUIDE".equals(a.getAuthority()));
+    }
+
+    private <T> T inTx(Supplier<T> work) {
+        return tx.execute(status -> work.get());
     }
 }
