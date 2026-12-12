@@ -114,7 +114,6 @@ public class ExpeditionService {
     // ---------- рюкзак ----------
 
     public TripView addItem(Authentication auth, String bearerToken, UUID id, LoadoutRequest request) {
-        // Быстрые проверки до похода в каталог, чтобы не дёргать его зря
         var head = repo.findById(id).orElseThrow(() -> notFound(id));
         Ownership.requireOwnerOrAdmin(auth, head.getOwnerId());
         requireEditable(head);
@@ -136,6 +135,7 @@ public class ExpeditionService {
                         "Weight limit exceeded: " + newTotal + " g of " + trip.getMaxWeightGrams() + " g");
             }
             trip.addItem(new LoadoutItem(trip, gear, quantity, request.source()));
+            repo.flush();
             return ExpeditionMapper.toView(trip);
         });
     }

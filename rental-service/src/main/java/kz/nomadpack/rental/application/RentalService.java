@@ -164,11 +164,19 @@ public class RentalService {
             String correlationId) {
         var existing = repository.findWithLinesByExpeditionId(expeditionId);
         if (existing.isPresent()) {
-            if (!existing.get().getOwnerId().equals(ownerId)) {
+            var previous = existing.get();
+            if (!previous.getOwnerId().equals(ownerId)) {
                 throw new AccessDeniedException("Rental order for expedition belongs to another user");
             }
-            log.info("Idempotent hit: rental order already exists for expeditionId={}", expeditionId);
-            return existing.get();
+            if (previous.getStatus() != RentalStatus.REJECTED) {
+                log.info("Idempotent hit: rental order already exists for expeditionId={}", expeditionId);
+                return previous;
+            }
+            // Заказ был отклонён, турист поправил поход и подтвердил снова: считаем заново.
+            // Иначе в Kafka ничего не уйдёт и поход навсегда останется в PENDING_PROVISIONING.
+            log.info("Retry after rejection: re-evaluating expeditionId={}", expeditionId);
+            repository.delete(previous);
+            repository.flush();   // expedition_id уникален: старая строка должна уйти до вставки новой
         }
 
         Instant now = clock.instant();
